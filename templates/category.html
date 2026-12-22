@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"},
+  "breadcrumb": {"@type": "BreadcrumbList", "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "홈", "item": site.url ~ "/"},
+    {"@type": "ListItem", "position": 2, "name": cat.name, "item": canonical_url}
+  ]}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="경로">
+  <a href="{{ site.url }}/">홈</a>
+  {% for a in cat.ancestors %} / {% if a in by_key %}<a href="{{ site.url }}/c/{{ a }}/">{{ by_key[a].name }}</a>{% else %}{{ a }}{% endif %}{% endfor %}
+  / <span>{{ cat.name }}</span>
+</nav>
+
+{% if cat.current %}
+<section class="lead">
+  <p class="kicker">분야별 왕좌 기록 · 측정 주 {{ digest.week_start }}</p>
+  <h1 class="display">{{ cat.name }} <span class="h1-sep">AI 추천 1위</span> {{ cat.current.leader_name }}</h1>
+  <p class="dek">{{ cat.current.leader_name }}가 {{ cat.reign_weeks }}주째 1위{% if cat.changed_this_week %} — 이번 주 새로 오른 왕{% endif %}.{% if cat.current.runner_up_name %} 2위 {{ cat.current.runner_up_name }}와 격차 {{ cat.gap_pct|gap }}.{% endif %}</p>
+
+  <div class="reignstrip-wrap">
+    <div class="reignstrip" role="img" aria-label="최근 {{ cat.timeline|length }}주 1위 변동: {% for wp in cat.timeline %}{{ wp.week_start }} {{ wp.leader_name }}; {% endfor %}">
+      {% for wp in cat.timeline %}<span class="cell{% if wp.leader_id == cat.current.leader_id %} held{% endif %}{% if loop.last %} now{% endif %}" title="{{ wp.week_start }} · {{ wp.leader_name }}"></span>{% endfor %}
+    </div>
+    <div class="strip-legend"><span>{{ cat.timeline[0].week_start|mmdd }}</span><span class="mid">칸 하나 = 1주 · 진한 칸 = 지금 1위가 1위였던 주</span><span>{{ cat.timeline[-1].week_start|mmdd }}</span></div>
+  </div>
+
+  <dl class="facts">
+    <div><dt>임기</dt><dd><strong>{{ cat.reign_weeks }}주{% if cat.reign_open_start %}+{% endif %}</strong><small>{{ cat.reign_start|ymd }}부터</small></dd></div>
+    <div><dt>왕좌 방어율</dt><dd><strong>{{ cat.defense_rate|pct(0) }}</strong><small>{{ cat.transitions }}번 전이 중 {{ cat.defended }}번 방어</small></dd></div>
+    <div><dt>1·2위 격차</dt><dd><strong>{{ cat.gap_pct|gap }}</strong><small>1위 점수 {{ '%.1f'|format(cat.current.leader_score) if cat.current.leader_score is not none else '-' }}</small></dd></div>
+    <div><dt>분야 규모</dt><dd><strong>{{ cat.brands|num }}개 브랜드</strong><small>질문 {{ cat.questions }}개</small></dd></div>
+  </dl>
+</section>
+
+<section class="block">
+  <h2>이번 주 1~3위</h2>
+  <table class="rank-table top3">
+    <thead><tr><th>순위</th><th>브랜드</th><th>점수</th></tr></thead>
+    <tbody>
+      <tr><td class="rt">1</td><td><strong>{{ cat.current.leader_name }}</strong></td><td class="rt">{{ '%.1f'|format(cat.current.leader_score) if cat.current.leader_score is not none else '-' }}</td></tr>
+      {% if cat.current.runner_up_name %}
+      <tr><td class="rt">2</td><td>{{ cat.current.runner_up_name }}</td><td class="rt">{{ '%.1f'|format(cat.current.runner_up_score) if cat.current.runner_up_score is not none else '-' }}</td></tr>
+      {% endif %}
+      {% if cat.current.third_name %}
+      <tr><td class="rt">3</td><td>{{ cat.current.third_name }}</td><td class="rt">{{ '%.1f'|format(cat.current.third_score) if cat.current.third_score is not none else '-' }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+  <p class="note">점수(GenRank.com score)는 같은 분야·같은 주 안에서만 비교합니다.</p>
+</section>
+
+<section class="block">
+  <h2>역대 1위 타임라인</h2>
+  <table class="rank-table timeline">
+    <thead><tr><th>측정 주</th><th>1위</th><th>점수</th><th>2위와 격차</th><th>변동</th></tr></thead>
+    <tbody>
+    {% for wp in cat.timeline %}
+      <tr{% if loop.last %} class="now"{% endif %}>
+        <td class="wk">{{ wp.week_start }}</td>
+        <td><strong>{{ wp.leader_name or '-' }}</strong>{% if wp.runner_up_name %}<small> · 2위 {{ wp.runner_up_name }}</small>{% endif %}</td>
+        <td class="rt">{{ '%.1f'|format(wp.leader_score) if wp.leader_score is not none else '-' }}</td>
+        <td class="rt">{{ wp.gap_pct|gap }}</td>
+        <td>{% if loop.first %}기록 시작{% elif wp.leader_id != cat.timeline[loop.index0 - 1].leader_id %}<span class="accent">교체</span> ← {{ cat.timeline[loop.index0 - 1].leader_name }}{% else %}유지{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">비교 가능한 {{ cat.depth.depth }}개 회차만 실었다.{% if cat.depth.unversioned_weeks %} 버전이 기록되지 않은 {{ cat.depth.unversioned_weeks|length }}개 회차는 비교에서 뺐다.{% endif %}{% if cat.depth.truncated %} 보관 상한에 닿아 임기가 더 길 수 있다.{% endif %}</p>
+</section>
+
+<section class="block source-block">
+  <h2>데이터와 출처</h2>
+  <p>측정 주 {{ digest.week_start }} (일요일 00:00 KST 시작) · 방법론 v{{ digest.methodology_version or '-' }} · 보관 회차 {{ cat.depth.total_weeks }}주 중 비교 가능 {{ cat.depth.depth }}주</p>
+  <p>원문: <a href="{{ genrank_category_url }}" rel="noopener">{{ cat.name }} — GenRank.com</a></p>
+  <p><strong>출처: GenRank.com</strong></p>
+</section>
+{% else %}
+<section class="lead">
+  <p class="kicker">분야별 왕좌 기록</p>
+  <h1 class="display">{{ cat.name }}</h1>
+  <p class="dek">이 분야는 아직 비교할 수 있는 순위 기록이 없다.</p>
+</section>
+{% endif %}
+{% endblock %}

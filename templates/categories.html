@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">분야 전체 목록 · {{ digest.week_start }} 주</p>
+  <h1 class="display">{{ digest.categories|length }}개 분야의 <em class="accent">1위와 임기</em></h1>
+  <p class="dek">GenRank.com 한국어 지수에서 순위가 있는 분야를 모두 실었다. 분야 이름을 누르면 임기 타임라인·방어율·접전도가 있는 페이지로 간다.</p>
+</section>
+
+{% for top, items in tree.items() %}
+<section class="block cat-group">
+  <h2>{% if top in by_key %}<a href="{{ site.url }}/c/{{ top }}/">{{ by_key[top].name }}</a>{% else %}{{ top }}{% endif %}</h2>
+  <ul class="cat-grid">
+  {% for c in items %}
+    <li>
+      <a href="{{ site.url }}/c/{{ c.key }}/">
+        <span class="cn">{{ c.name }}</span>
+        <span class="cl">{{ c.current.leader_name if c.current else '-' }}</span>
+        <span class="cr"><strong>{{ c.reign_weeks }}</strong>주{% if c.reign_open_start %}+{% endif %}</span>
+      </a>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

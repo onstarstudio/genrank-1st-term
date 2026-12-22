@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": page_title,
+  "description": page_description,
+  "datePublished": digest.week_start,
+  "inLanguage": "ko",
+  "author": {"@type": "Organization", "name": "1위의 임기"},
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<nav class="weeknav" aria-label="주간 이동">
+  <span>{% if prev_week %}<a href="{{ site.url }}/report/{{ prev_week }}/">← {{ prev_week }} 주</a>{% else %}<span class="dim">이전 주 없음</span>{% endif %}</span>
+  <span class="cur">{{ digest.week_start }} 주{% if digest.week_start == latest_week %} (최신){% endif %}</span>
+  <span>{% if next_week %}<a href="{{ site.url }}/report/{{ next_week }}/">{{ next_week }} 주 →</a>{% else %}<span class="dim">다음 주 없음</span>{% endif %}</span>
+</nav>
+{% include "_report_body.html" %}
+<p class="archive-link"><a href="{{ site.url }}/report/">주간 리포트 아카이브 전체 보기 →</a></p>
+{% endblock %}

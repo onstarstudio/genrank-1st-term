@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">주간 리포트 아카이브</p>
+  <h1 class="display">매주 바뀌는 <em class="accent">왕좌</em></h1>
+  <p class="dek">GenRank.com 한국어 지수의 주간 측정 회차별 기록. 새 회차가 나올 때마다 새 페이지가 생긴다.</p>
+</section>
+
+<section class="block">
+  <table class="rank-table archive">
+    <thead><tr><th>측정 주</th><th>왕좌 교체</th><th>왕좌 방어율</th><th>분야 수</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr{% if r.is_latest %} class="now"{% endif %}>
+        <td class="wk"><a href="{{ site.url }}{% if r.is_latest %}/{% else %}/report/{{ r.week }}/{% endif %}">{{ r.week }}</a>{% if r.is_latest %} <small>(최신)</small>{% endif %}</td>
+        <td class="rt">{{ r.changed }}곳</td>
+        <td class="rt">{{ r.defense_rate|pct }}</td>
+        <td class="rt">{{ r.with_current }}</td>
+        <td><a href="{{ site.url }}{% if r.is_latest %}/{% else %}/report/{{ r.week }}/{% endif %}">리포트 보기 →</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

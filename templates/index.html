@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": site.name,
+  "alternateName": site.name_en,
+  "url": site.url ~ "/",
+  "description": page_description,
+  "inLanguage": "ko",
+  "publisher": {"@type": "Organization", "name": "1위의 임기 (독립 프로젝트)"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+{% include "_report_body.html" %}
+{% endblock %}

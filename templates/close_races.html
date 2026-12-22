@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">박빙의 왕좌 · {{ digest.week_start }} 주</p>
+  <h1 class="display">한 끗 차이로 <em class="accent">지켜진 왕좌</em></h1>
+  <p class="dek">1위와 2위의 점수 격차가 가장 작은 분야를 모았다. 격차(%) = (1위 점수 − 2위 점수) ÷ 1위 점수 × 100. 점수는 같은 분야·같은 주 안에서만 비교한다.</p>
+  <p class="note">질문 {{ min_questions }}개 이상·브랜드 {{ min_brands }}개 이상인 분야만 추린다. 1·2위 격차 {{ close_threshold }}% 이내를 ‘박빙’으로 본다.</p>
+</section>
+
+<section class="block">
+  <h2>1·2위가 가장 가까운 분야 {{ close_races|length }}곳</h2>
+  <ol class="race-list">
+  {% for c in close_races %}
+    <li{% if c.gap_pct <= close_threshold %} class="is-close"{% endif %}>
+      <span class="gap"><strong>{{ c.gap_pct|pct(2) }}</strong><small>격차</small></span>
+      <span class="cat"><a href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a></span>
+      <span class="duel"><strong>{{ c.current.leader_name }}</strong> <small>vs</small> {{ c.current.runner_up_name }}</span>
+      <span class="meta">1위 {{ c.reign_weeks }}주째{% if c.changed_this_week %} · <span class="accent">이번 주 교체</span>{% endif %}{% if c.gap_pct <= close_threshold %} · 박빙{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endblock %}

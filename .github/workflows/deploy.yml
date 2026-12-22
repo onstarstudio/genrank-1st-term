@@ -1,0 +1,82 @@
+name: 주간 갱신 및 GitHub Pages 배포
+
+on:
+  # UTC 일요일 21:00 = KST 월요일 06:00.
+  # (일요일 KST 는 주간 측정일이라 API 한도가 10/분·100/일로 내려가므로 월요일에 561회를 받는다.)
+  schedule:
+    - cron: "0 21 * * 0"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "genrank/**"
+      - "scripts/**"
+      - "templates/**"
+      - "static/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 파이썬 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 의존성 설치
+        run: pip install -r requirements.txt
+
+      - name: 한글 글꼴 준비 (공유 카드용 Noto CJK KR)
+        run: |
+          sudo mkdir -p /usr/share/fonts/pickle-hwp
+          cd /usr/share/fonts/pickle-hwp
+          base="https://raw.githubusercontent.com/notofonts/noto-cjk/main"
+          sudo curl -fsSL -o NotoSerifCJKkr-Regular.otf "$base/Serif/OTF/Korean/NotoSerifCJKkr-Regular.otf"
+          sudo curl -fsSL -o NotoSansCJKkr-Regular.otf "$base/Sans/OTF/Korean/NotoSansCJKkr-Regular.otf"
+          sudo curl -fsSL -o NotoSansCJKkr-Bold.otf "$base/Sans/OTF/Korean/NotoSansCJKkr-Bold.otf"
+          ls -l /usr/share/fonts/pickle-hwp
+
+      - name: 단위 테스트
+        run: python -m unittest discover -s tests
+
+      - name: 주간 스냅샷 수집 (GenRank API v2)
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python scripts/fetch_snapshot.py
+
+      - name: 정적 사이트 빌드
+        env:
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: python scripts/build_site.py
+
+      - name: Pages 아티팩트 업로드
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: GitHub Pages 배포
+        id: deployment
+        uses: actions/deploy-pages@v4

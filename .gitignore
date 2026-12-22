@@ -1,0 +1,15 @@
+# --- secrets: 절대 커밋 금지 ---
+.env
+.env.*
+*.pem
+
+# --- API 원본 스냅샷(대회 데이터 재배포 금지 준수: 공개 저장소에 넣지 않는다) ---
+data/
+dist/
+dist-mock/
+
+# --- 파이썬 ---
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

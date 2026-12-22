@@ -1,0 +1,121 @@
+{% macro change_row(c, site) %}
+    <li class="change-row">
+      <a class="change-cat" href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a>
+      <div class="change-swap">
+        <span class="prev">{{ c.previous_ruler_name }}<small> {{ c.previous_ruler_reign }}주 임기</small></span>
+        <span class="arrow" aria-hidden="true">→</span>
+        <strong class="new">{{ c.current.leader_name }}</strong>
+      </div>
+      <div class="change-meta">
+        <span>새 왕의 격차 {{ c.gap_pct|gap }}</span>
+        <span>방어율 {{ c.defense_rate|pct(0) }}</span>
+      </div>
+    </li>
+{% endmacro %}
+{% set changed_n = digest.changed|length %}
+<section class="lead">
+  <p class="kicker">주간 리포트 · {{ digest.week_start }} 주{% if digest.completed_at %} · 측정 완료 {{ digest.completed_at|kst_time }}{% endif %}</p>
+  {% if digest.transition_total == 0 %}
+  <h1 class="display">기록의 첫 주 — <em class="accent">왕좌 기준선</em></h1>
+  <p class="dek">{{ digest.with_current }}개 분야의 1위를 처음으로 남긴 주다. 직전 회차가 없어 이 주의 교체·방어율은 세지 않는다. 다음 주부터 이 기준선과 비교한다.</p>
+  {% else %}
+  <h1 class="display">이번 주, <em class="accent">{{ changed_n }}곳</em>에서 왕이 바뀌었다</h1>
+  <p class="dek">{{ digest.with_current }}개 분야 가운데 {{ changed_n }}곳에서 1위가 교체됐다. {{ digest.defended_list|length }}곳은 왕좌를 지켰다 — 왕좌 방어율 {{ digest.defense_rate|pct }}.</p>
+  {% endif %}
+  <dl class="figures">
+    <div><dt>왕좌 교체</dt><dd class="num accent">{{ changed_n }}<small>곳</small></dd></div>
+    <div><dt>왕좌 방어율</dt><dd class="num">{{ digest.defense_rate|pct }}</dd></div>
+    <div><dt>순위 있는 분야</dt><dd class="num">{{ digest.with_current }}<small>곳</small></dd></div>
+    <div><dt>평균 임기</dt><dd class="num">{{ '%.1f'|format(digest.avg_reign or 0) }}<small>주</small></dd></div>
+  </dl>
+  <p class="note">임기 = 그 분야에서 연속으로 1위인 주 수(비교 가능 회차 기준). 왕좌 방어율 = 직전 주와 비교 가능한 분야 중 1위를 지킨 비율.</p>
+</section>
+
+{% if digest.transition_total > 0 %}
+<section class="block" id="changes">
+  <h2>이번 주 왕좌 교체 뉴스</h2>
+  <p class="note">오래 버틴 왕좌를 뺏은 순. 회색 이름은 내려온 왕(괄호는 버틴 주 수).</p>
+  {% if digest.changed %}
+  <ol class="change-list">
+  {% for c in digest.changed[:12] %}{{ change_row(c, site) }}{% endfor %}
+  </ol>
+  {% if digest.changed|length > 12 %}
+  <details class="more-changes">
+    <summary>나머지 {{ digest.changed|length - 12 }}곳 펼쳐 보기</summary>
+    <ol class="change-list" start="13">
+    {% for c in digest.changed[12:] %}{{ change_row(c, site) }}{% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+  {% else %}
+  <p class="empty">이번 주에는 1위가 바뀐 분야가 없다. 모두가 왕좌를 지켰다.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if digest.changed_brands() %}
+<section class="block" id="brands">
+  <h2>이번 주 왕좌에 오른 브랜드</h2>
+  <ul class="brand-list">
+  {% for b in digest.changed_brands()[:12] %}
+    <li>
+      <strong>{{ b.name }}</strong>
+      <span class="cnt">{{ b.categories|length }}개 분야</span>
+      <span class="where">{% for c in b.categories[:3] %}<a href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% if b.categories|length > 3 %} 외{% endif %}</span>
+      {% if b.max_prev_reign %}<span class="meta">최대 {{ b.max_prev_reign }}주 왕좌를 뺏음</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% if digest.fallen_brands() %}
+  <h3>이번 주 자리에서 내려온 브랜드</h3>
+  <ul class="brand-list fallen">
+  {% for b in digest.fallen_brands()[:10] %}
+    <li>
+      <strong>{{ b.name }}</strong>
+      <span class="where">{% for c in b.categories[:3] %}<a href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}{% if b.categories|length > 3 %} 외{% endif %}</span>
+      <span class="meta">최대 {{ b.max_reign }}주 임기 끝</span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="two-col">
+<section class="block" id="hall">
+  <h2>최장 집권 — 명예의 전당</h2>
+  <p class="note">지금 1위 자리를 가장 오래 지키고 있는 분야. ‘+’는 측정 기록의 첫 주부터 계속 1위라는 뜻.</p>
+  <ol class="rank-list">
+  {% for c in digest.hall_of_fame[:10] %}
+    <li>
+      <span class="rk">{{ loop.index }}</span>
+      <a class="cat" href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a>
+      <span class="who">{{ c.current.leader_name }}</span>
+      <span class="weeks"><strong>{{ c.reign_weeks }}</strong>주{% if c.reign_open_start %}+{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ol>
+  <p class="more"><a href="{{ site.url }}/hall-of-fame/">명예의 전당 전체 보기 →</a></p>
+</section>
+
+<section class="block" id="close">
+  <h2>박빙의 왕좌</h2>
+  <p class="note">이번 주 1위 점수 대비 2위와의 격차가 가장 작은 분야.</p>
+  <ol class="rank-list">
+  {% for c in digest.close_races[:10] %}
+    <li>
+      <span class="rk">{{ loop.index }}</span>
+      <a class="cat" href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a>
+      <span class="who">{{ c.current.leader_name }} <small>vs {{ c.current.runner_up_name }}</small></span>
+      <span class="weeks"><strong>{{ c.gap_pct|gap }}</strong></span>
+    </li>
+  {% endfor %}
+  </ol>
+  <p class="more"><a href="{{ site.url }}/close-races/">박빙의 왕좌 전체 보기 →</a></p>
+</section>
+</div>
+
+<section class="block cta">
+  <h2>561개 분야의 왕좌를 직접 찾아보기</h2>
+  <p><a class="cta-link" href="{{ site.url }}/categories/">분야 전체 목록</a> · <a href="{{ site.url }}/report/">지난 주 리포트</a> · <a href="{{ site.url }}/about/">임기·방어율 계산 방법</a></p>
+</section>

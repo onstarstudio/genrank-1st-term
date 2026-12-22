@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">명예의 전당 · {{ digest.week_start }} 주</p>
+  <h1 class="display">가장 오래 버틴 <em class="accent">왕좌</em></h1>
+  <p class="dek">GenRank.com 한국어 지수 {{ digest.with_current }}개 분야에서, 지금 1위인 자리를 가장 오래 지키고 있는 분야를 모았다. ‘+’는 측정 기록의 첫 주부터 계속 1위라는 뜻이다.</p>
+</section>
+
+<section class="block">
+  <h2>지금 1위인 자리를 오래 지킨 분야</h2>
+  <ol class="hof-list">
+  {% for c in digest.hall_of_fame %}
+    <li>
+      <span class="rk">{{ loop.index }}</span>
+      <span class="reign"><strong>{{ c.reign_weeks }}</strong>주{% if c.reign_open_start %}+{% endif %}</span>
+      <span class="who"><strong>{{ c.current.leader_name }}</strong></span>
+      <span class="where"><a href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a></span>
+      <span class="meta">방어율 {{ c.defense_rate|pct(0) }} · 격차 {{ c.gap_pct|gap }}{% if c.changed_this_week %} · 이번 주 교체{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+
+{% if reign_hist %}
+<section class="block">
+  <h2>임기 분포</h2>
+  <table class="rank-table dist">
+    <thead><tr><th>연속 1위 주 수</th><th>분야 수</th></tr></thead>
+    <tbody>
+    {% for w, n in reign_hist %}
+      <tr><td class="rt">{{ w }}주{% if w == max_reign %} 이상{% endif %}</td><td class="rt">{{ n }}곳</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if all_time %}
+<section class="block">
+  <h2>역대 최장 임기 (완료된 임기 포함)</h2>
+  <ol class="rank-list">
+  {% for c in all_time %}
+    <li>
+      <span class="rk">{{ loop.index }}</span>
+      <a class="cat" href="{{ site.url }}/c/{{ c.key }}/">{{ c.name }}</a>
+      <span class="who">{{ c.longest_reign_name }}{% if c.longest_reign_ongoing %} <small>(진행 중)</small>{% endif %}</span>
+      <span class="weeks"><strong>{{ c.longest_reign }}</strong>주</span>
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "language": "ko",
+ "week_start": "2026-12-20",
+ "previous_week": "2026-12-13",
+ "methodology_version": null,
+ "completed_at": null,
+ "fetched_at": "2026-12-22T04:20:24+00:00",
+ "first_fetched_at": "2026-12-22T04:20:24+00:00",
+ "source": "mock",
+ "category_total": 52,
+ "categories_ranked": 48,
+ "histories_fetched": 48,
+ "complete": true,
+ "depth_modes": {
+  "full": 48
+ },
+ "depth_histogram": {
+  "9": 48
+ },
+ "comparable_weeks": [
+  "2026-10-25",
+  "2026-11-01",
+  "2026-11-08",
+  "2026-11-15",
+  "2026-11-22",
+  "2026-11-29",
+  "2026-12-06",
+  "2026-12-13",
+  "2026-12-20"
+ ],
+ "latest_methodology_counts": {
+  "4.3": 144,
+  "4.2": 96,
+  "4.0": 48,
+  "7.0": 48,
+  "7.1": 48
+ },
+ "notes": []
+}

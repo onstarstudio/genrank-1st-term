@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">방법론과 출처</p>
+  <h1 class="display">「1위의 임기」는 <em class="accent">이렇게</em> 셉니다</h1>
+  <p class="dek">AI 6곳이 매주 바꾸는 마음. 이 사이트는 “누가 1위인가”가 아니라 “그 1위가 얼마나 오래 버텼는가”를 기록한다.</p>
+</section>
+
+<section class="block prose">
+  <h2>정의</h2>
+  <dl class="defs">
+    <div><dt>측정 주 (week)</dt><dd>GenRank.com 한국어 지수의 주 단위. 일요일 00:00 KST 에 시작하며 <code>YYYY-MM-DD</code> 로 적는다(예: {{ latest_week }}). 측정 실행은 그 주 일요일에 돌고, 완료된 회차의 숫자는 바뀌지 않는다.</dd></div>
+    <div><dt>임기 (reign)</dt><dd>그 분야에서 <strong>연속으로 1위</strong>인 주 수. 비교 가능한 회차만 센다. 측정 기록의 첫 주부터 계속 1위면 숫자 뒤에 ‘+’를 붙인다(그 전까지 더 길었을 수 있다는 뜻).</dd></div>
+    <div><dt>왕좌 교체 (throne change)</dt><dd>직전 비교 회차의 1위와 이번 회차 1위가 다른 것. 내려온 왕이 그 자리를 지킨 주 수를 함께 보여 준다.</dd></div>
+    <div><dt>왕좌 방어율 (defense rate)</dt><dd>비교 가능한 ‘전이(한 주 → 다음 주)’ 중 1위가 그대로 유지된 비율. 분야별 값은 그 분야의 전체 전이에서, 주간 값은 그 주에 비교 가능한 전체 분야에서 센다.</dd></div>
+    <div><dt>1·2위 격차 (gap)</dt><dd>(1위 점수 − 2위 점수) ÷ 1위 점수 × 100(%). GenRank.com 점수는 같은 분야·같은 주 안에서만 비교한다. 이 값이 작을수록 ‘박빙’이다.</dd></div>
+    <div><dt>최장 집권 (명예의 전당)</dt><dd>지금 1위인 자리를 지킨 연속 주 수 순. 같은 주 수면 격차가 작은 분야(더 아슬아슬하게 지킨 곳)를 앞에 둔다.</dd></div>
+  </dl>
+</section>
+
+<section class="block prose">
+  <h2>데이터와 갱신</h2>
+  <ul>
+    <li><strong>출처: GenRank.com</strong> — 모든 순위·점수·회차 정보는 GenRank.com 공개 API v2(<code>/categories</code>, <code>/categories/{key}/history</code>, <code>/runs</code>)로 읽는다. 이 사이트는 GenRank.com 이 운영하거나 보증하지 않는다.</li>
+    <li>한국어 지수는 주 1회(일요일 00:00 KST 시작) 새 회차가 나온다. 이 사이트는 새 회차가 <code>completed</code> 로 확인된 뒤 스냅샷을 받아 정적 페이지로 다시 만든다.</li>
+    <li>읽는 경로: <code>/runs?language=ko</code> → <code>/categories?language=ko&amp;limit=1000</code> → 각 분야 <code>/categories/{key}/history?language=ko&amp;weeks=104&amp;top=3</code>.</li>
+    <li>API 키는 서버(빌드 환경변수)에만 두고 페이지·저장소·브라우저에는 넣지 않는다.</li>
+    <li>이번 스냅샷: 측정 주 {{ digest.week_start }} · 방법론 v{{ digest.methodology_version or '-' }} · 측정 완료 {{ digest.completed_at|kst_time }} · 순위 있는 분야 {{ digest.with_current }}곳.</li>
+  </ul>
+</section>
+
+<section class="block prose">
+  <h2>history 깊이 자동 감지</h2>
+  <p>GenRank.com 이 보관한 회차 수는 분야마다 다르고, 새로 생긴 분야는 짧다. 또 방법론 major 버전이 바뀐 지점은 비교가 끊긴다(단, GenRank.com 변경 기록에 따라 4.x·5.x·6.x 는 7.x 로 이어진다고 본다). 이 사이트는 분야마다:</p>
+  <ol>
+    <li>보관 회차(<code>weeks</code>)에서 방법론 버전이 기록된 회차만 골라,</li>
+    <li>최신 주에서 거꾸로 같은 비교 연대(era)가 이어지는 동안을 ‘비교 가능 회차’로 세고,</li>
+    <li>그 길이로 화면 모드를 고른다 — 4주 이상 <em>full</em>(임기·방어율·접전도), 2~3주 <em>basic</em>(직전 주 교체만), 1주 <em>minimal</em>, 0주 <em>none</em>.</li>
+  </ol>
+  <p>이번 스냅샷의 분야별 비교 가능 깊이 분포: {% for d, n in digest.depth_histogram.items() %}{{ d }}주 {{ n }}곳{% if not loop.last %}, {% endif %}{% endfor %} · 모드: {% for m, n in digest.depth_modes.items() %}{{ m }} {{ n }}곳{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+</section>
+
+<section class="block prose">
+  <h2>표기와 라이선스</h2>
+  <p>GenRank.com 데이터는 출처를 밝히면 조회·연구·보도·교육·비즈니스 분석과 자체 제품·서비스 안에서 무료로 쓸 수 있다(GenRank.com 이용약관 3조). 이 사이트는 지수를 그대로 옮긴 또 하나의 순위 데이터베이스나 데이터 상품이 아니라, ‘임기’라는 새로운 계산을 얹은 해설 사이트다. 각 분야 페이지에서 GenRank.com 원문으로 링크한다.</p>
+  <p><a href="{{ genrank_home }}">GenRank.com 한국어 지수</a> · <a href="https://www.genrank.com/terms">이용약관</a></p>
+</section>
+{% endblock %}

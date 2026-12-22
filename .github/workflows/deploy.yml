@@ -2,32 +2,23 @@ name: 주간 갱신 및 GitHub Pages 배포
 
 on:
   # UTC 일요일 21:00 = KST 월요일 06:00.
-  # (일요일 KST 는 주간 측정일이라 API 한도가 10/분·100/일로 내려가므로 월요일에 561회를 받는다.)
+  # (일요일 KST 는 주간 측정일이라 API 한도가 10/분·100/일로 내려가므로 월요일에 561회를 받는다.
+  #  일일 한도는 KST 자정에 초기화되므로 월요일 06:00 에는 1,000/일 한도를 그대로 쓴다.)
   schedule:
     - cron: "0 21 * * 0"
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "genrank/**"
-      - "scripts/**"
-      - "templates/**"
-      - "static/**"
-      - "tests/**"
-      - "requirements.txt"
-      - ".github/workflows/deploy.yml"
 
+# Pages 배포는 gh-pages 브랜치에 사이트 산출물을 푸시하는 방식이다.
+# (Settings → Pages → Source: Deploy from a branch → gh-pages / (root))
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: 저장소 체크아웃
@@ -60,23 +51,47 @@ jobs:
           GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
         run: python scripts/fetch_snapshot.py
 
+      - name: 스냅샷 완성도 확인
+        id: check
+        run: |
+          python3 - <<'EOF'
+          import glob, json, os
+          manifests = glob.glob("data/snapshots/*/*/manifest.json")
+          if not manifests:
+              raise SystemExit("✗ 스냅샷 manifest 가 없습니다")
+          def sort_key(p):
+              m = json.load(open(p, encoding="utf-8"))
+              return (bool(m.get("complete")), m.get("week_start") or "")
+          latest = max(manifests, key=sort_key)
+          m = json.load(open(latest, encoding="utf-8"))
+          ok = bool(m.get("complete"))
+          print(f"manifest: {latest} · complete={ok} · "
+                f"histories={m.get('histories_fetched')}/{m.get('categories_ranked')} · "
+                f"week={m.get('week_start')}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write("complete=%s\n" % ("true" if ok else "false"))
+          EOF
+
       - name: 정적 사이트 빌드
+        if: steps.check.outputs.complete == 'true'
         env:
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
         run: python scripts/build_site.py
 
-      - name: Pages 아티팩트 업로드
-        uses: actions/upload-pages-artifact@v3
+      - name: GitHub Pages (gh-pages 브랜치) 배포
+        if: steps.check.outputs.complete == 'true'
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: dist
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com
+          commit_message: "deploy: run ${{ github.run_number }} — ${{ github.event_name }}"
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: GitHub Pages 배포
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: 미완성 스냅샷 알림 (배포 건너뜀)
+        if: steps.check.outputs.complete != 'true'
+        run: |
+          echo "::error::스냅샷이 미완성이라 배포를 건너뛰었습니다(기존 배포 유지). 다음 실행에서 다시 받습니다."
+          exit 1

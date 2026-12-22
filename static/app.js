@@ -77,12 +77,20 @@
   function loadIndex() {
     if (INDEX) return Promise.resolve(INDEX);
     if (indexPromise) return indexPromise;
-    indexPromise = fetch(SITE + '/data/index.json', { cache: 'force-cache' })
+    var controller = null, timer = null;
+    try {
+      if (typeof AbortController !== 'undefined') {
+        controller = new AbortController();
+        timer = setTimeout(function () { controller.abort(); }, 8000);   // 느린 응답 8초 상한
+      }
+    } catch (e) { controller = null; }
+    indexPromise = fetch(SITE + '/data/index.json', { cache: 'force-cache', signal: controller ? controller.signal : undefined })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
       .then(function (data) {
+        if (timer) clearTimeout(timer);
         data.byKey = {};
         data.byName = {};
         data.categories.forEach(function (c) {
@@ -94,7 +102,11 @@
         return data;
       })
       .catch(function (err) {
-        showError('분야 목록을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침하거나, 분야 전체 목록(/categories/)에서 찾아보세요.');
+        if (timer) clearTimeout(timer);
+        var slow = err && err.name === 'AbortError';
+        showError(slow
+          ? '분야 목록 응답이 8초 넘게 느립니다. 잠시 후 새로고침하거나, 분야 전체 목록(/categories/)에서 찾아보세요.'
+          : '분야 목록을 불러오지 못했습니다(네트워크 오류 또는 응답 실패). 인터넷 연결을 확인한 뒤 새로고침하거나, 분야 전체 목록(/categories/)에서 찾아보세요.');
         throw err;
       });
     return indexPromise;

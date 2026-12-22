@@ -37,6 +37,7 @@ class WeekPoint:
     third_score: float | None
     gap_pct: float | None            # (leader - runner_up) / leader * 100
     n_ranked: int                    # 이번 주에 점수가 있던 행 수
+    third_slug: str | None = None    # 3위 엔티티 slug(GenRank 원문 링크용)
 
 
 @dataclass
@@ -145,7 +146,10 @@ class WeeklyDigest:
             name = c.current.leader_name if c.current else None
             if not name:
                 continue
-            row = agg.setdefault(name, {"name": name, "categories": [], "min_gap": None, "max_prev_reign": 0})
+            row = agg.setdefault(name, {"name": name, "slug": c.current.leader_slug if c.current else None,
+                                       "categories": [], "min_gap": None, "max_prev_reign": 0})
+            if not row.get("slug") and c.current:
+                row["slug"] = c.current.leader_slug
             row["categories"].append(c)
             if c.gap_pct is not None and (row["min_gap"] is None or c.gap_pct < row["min_gap"]):
                 row["min_gap"] = c.gap_pct
@@ -161,7 +165,10 @@ class WeeklyDigest:
             name = c.previous_ruler_name
             if not name:
                 continue
-            row = agg.setdefault(name, {"name": name, "categories": [], "max_reign": 0})
+            row = agg.setdefault(name, {"name": name, "slug": c.prev.leader_slug if c.prev else None,
+                                       "categories": [], "max_reign": 0})
+            if not row.get("slug") and c.prev:
+                row["slug"] = c.prev.leader_slug
             row["categories"].append(c)
             row["max_reign"] = max(row["max_reign"], c.previous_ruler_reign)
         rows = list(agg.values())
@@ -207,6 +214,7 @@ def _week_points(cat: CategoryData, comparable_weeks: list[str], version_of: dic
             third_score=(third.get("score") if third else None),
             gap_pct=gap,
             n_ranked=len(pts),
+            third_slug=(entity_slug.get(third.get("entity_id")) if third else None),
         ))
     return out
 

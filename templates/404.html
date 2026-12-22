@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">404 · 페이지를 찾지 못했습니다</p>
+  <h1 class="display">이 주소에는 <em class="accent">왕좌가 없습니다</em></h1>
+  <p class="dek">찾으시는 페이지가 없거나 주소가 바뀌었습니다. 아래에서 다시 찾아보세요.</p>
+  <p class="hero-links">
+    <a class="hero-gr" href="{{ site.url }}/">홈 — 이번 주 왕좌 교체 뉴스</a>
+    <a href="{{ site.url }}/#watch">내 분야 왕좌 감시</a>
+    <a href="{{ site.url }}/categories/">561개 분야 전체 목록</a>
+    <a href="{{ site.url }}/next/">다음 주 흔들리는 왕좌 판정</a>
+  </p>
+</section>
+
+<section class="block empty-state">
+  <p class="empty-title">이런 경우에 이 화면이 나옵니다</p>
+  <ul>
+    <li>분야 주소(<code>/c/분야-키/</code>)의 키가 틀렸거나, 아직 순위 기록이 없는 분야입니다. — <a href="{{ site.url }}/categories/">분야 전체 목록</a>에서 정확한 이름을 찾아보세요.</li>
+    <li>지난 주 리포트 주소(<code>/report/YYYY-MM-DD/</code>)의 날짜가 보관 회차에 없습니다. — <a href="{{ site.url }}/report/">주간 리포트 아카이브</a>에서 회차를 확인하세요.</li>
+    <li>주소를 직접 입력하다 오타가 났습니다.</li>
+  </ul>
+</section>
+
+<section class="block">
+  <h2>GenRank.com 원문으로 바로 가기</h2>
+  <ul class="source-links">
+    <li><a class="source-link" href="{{ genrank_home }}" target="_blank" rel="noopener"><strong>GenRank.com 한국어 지수</strong> — 이번 주 전체 순위 <span aria-hidden="true">↗</span></a></li>
+    <li><a class="source-link" href="{{ genrank_methodology_url }}" target="_blank" rel="noopener">GenRank.com 방법론 v{{ digest.methodology_version or '-' }} <span aria-hidden="true">↗</span></a></li>
+  </ul>
+  <p><strong>출처: GenRank.com</strong></p>
+</section>
+{% endblock %}

@@ -73,10 +73,28 @@ def genrank_site(language: str | None = None) -> str:
     return f"https://www.genrank.com/{prefix}"
 
 
+GENRANK_METHODOLOGY_URL = "https://www.genrank.com/methodology"
+
+
 def genrank_category_url(key: str, language: str | None = None) -> str:
+    """분야 현재 순위 원문(예: https://www.genrank.com/ko-kr/c/places-travel-beaches)."""
     return f"{genrank_site(language)}/c/{key}"
 
 
-def genrank_entity_url(slug: str, language: str | None = None) -> str:
+def genrank_week_category_url(week_start: str, key: str, language: str | None = None) -> str:
+    """측정 주 에디션 원문(예: https://www.genrank.com/ko-kr/w/2026-52/c/places-travel-beaches).
+
+    GenRank.com 이 '영구 주소'라고 부르는 주간 에디션 페이지다. 주차 라벨은
+    `signal.week_label(week_start)` 로 계산한다(일요일 시작 주의 다음 날 월요일 ISO 주차).
+    """
+    from .signal import week_label
+    label = week_label(week_start)
+    return f"{genrank_site(language)}/w/{label}/c/{key}"
+
+
+def genrank_entity_url(slug: str | None, language: str | None = None) -> str:
+    """브랜드(엔티티) 원문(예: https://www.genrank.com/ko-kr/e/강릉-경포대해수욕장)."""
     from urllib.parse import quote
-    return f"{genrank_site(language)}/e/{quote(slug)}"
+    if not slug:
+        return f"{genrank_site(language)}/"
+    return f"{genrank_site(language)}/e/{quote(str(slug))}"

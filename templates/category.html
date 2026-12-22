@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block body_attrs %} data-cat-key="{{ cat.key }}"{% endblock %}
 {% block jsonld %}
 <script type="application/ld+json">{{ {
   "@context": "https://schema.org",
@@ -23,7 +24,7 @@
 
 {% if cat.current %}
 <section class="lead">
-  <p class="kicker">분야별 왕좌 기록 · 측정 주 {{ digest.week_start }}</p>
+  <p class="kicker">분야별 왕좌 기록 · 측정 주 {{ digest.week_start }} (GenRank {{ digest.week_start|week_label }})</p>
   <h1 class="display">{{ cat.name }} <span class="h1-sep">AI 추천 1위</span> {{ cat.current.leader_name }}</h1>
   <p class="dek">{{ cat.current.leader_name }}가 {{ cat.reign_weeks }}주째 1위{% if cat.changed_this_week %} — 이번 주 새로 오른 왕{% endif %}.{% if cat.current.runner_up_name %} 2위 {{ cat.current.runner_up_name }}와 격차 {{ cat.gap_pct|gap }}.{% endif %}</p>
 
@@ -40,55 +41,110 @@
     <div><dt>1·2위 격차</dt><dd><strong>{{ cat.gap_pct|gap }}</strong><small>1위 점수 {{ '%.1f'|format(cat.current.leader_score) if cat.current.leader_score is not none else '-' }}</small></dd></div>
     <div><dt>분야 규모</dt><dd><strong>{{ cat.brands|num }}개 브랜드</strong><small>질문 {{ cat.questions }}개</small></dd></div>
   </dl>
+
+  <div class="watch-inline" id="watch-inline">
+    <button type="button" class="btn btn-solid" data-watch-toggle="{{ cat.key }}" aria-pressed="false">★ 관심 분야 저장</button>
+    <button type="button" class="btn" data-watch-ics-single="{{ cat.key }}">이 분야 교체 시 리마인더 저장 (.ics)</button>
+    <span class="note">저장한 분야는 <a href="{{ site.url }}/#watch">내 분야 왕좌 감시</a>에 모여 이번 주 교체 여부를 한눈에 보여 줍니다.</span>
+    <span class="note" id="watch-inline-msg" role="status" aria-live="polite"></span>
+  </div>
+
+  <p class="hero-links">
+    <a class="hero-gr" href="{{ genrank_category_url }}" target="_blank" rel="noopener"><strong>GenRank.com {{ cat.name }} 원문</strong> (현재 순위·질문) ↗</a>
+    <a class="hero-gr" href="{{ genrank_week_url }}" target="_blank" rel="noopener">GenRank.com {{ digest.week_start|week_label }} 에디션 원문 ({{ digest.week_start }} 측정) ↗</a>
+  </p>
 </section>
 
-<section class="block">
-  <h2>이번 주 1~3위</h2>
+<section class="block signal-block" id="signal">
+  <h2>다음 주에 이 왕좌는 흔들릴까? <span class="h2-sub">Who Holds Next?</span></h2>
+  <div class="signal-grid">
+    <div class="signal-score">
+      <span class="sig sig-{{ sig.level }}">{{ sig.label }}</span>
+      <p class="signal-num"><strong>{{ '%.0f'|format(sig.score) }}</strong><small>/100 흔들림 점수</small></p>
+      {% if sig.rate is not none %}
+      <p class="note">같은 신호 등급({{ sig.label }})의 과거 다음 주 교체율은 <strong>{{ '%.1f'|format(sig.rate) }}%</strong> (표본 {{ sig.n|num }}번 전이){% if signal_model.rate is not none %} · 전체 평균 {{ signal_model.rate }}%{% endif %}.</p>
+      {% endif %}
+      <p class="note">격차가 작을수록(최대 45점), 방어율이 낮을수록(최대 30점), 새 왕일수록(최대 15점) 점수가 높습니다. 예측이 아니라 과거 실측 기록을 되짚은 신호입니다. <a href="{{ site.url }}/about/#signal">계산법</a></p>
+      <p class="more"><a href="{{ site.url }}/next/#{{ cat.key }}">이 분야의 전체 판정 보기 →</a> · <a href="{{ site.url }}/#next">두 분야 맞대결 →</a></p>
+    </div>
+    <div class="signal-chart">
+      <h3>1·2위 격차 추세 <small>(최근 {{ cat.timeline|length }}주, 실측)</small></h3>
+      {{ spark_svg }}
+      <p class="note">선 = 주별 1·2위 격차(%), 빨간 점·점선 = 그 주 1위 교체, 오른쪽 빈 점 = 이번 주. 연속 1위 임기 {{ cat.reign_weeks }}주{% if cat.reign_open_start %}+{% endif %} · 이번 주 격차 {{ cat.gap_pct|gap }}.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="top3">
+  <h2>이번 주 1~3위 <a class="genrank-link h2-link" href="{{ genrank_category_url }}" target="_blank" rel="noopener">GenRank.com {{ cat.name }} 전체 순위 ↗</a></h2>
   <table class="rank-table top3">
-    <thead><tr><th>순위</th><th>브랜드</th><th>점수</th></tr></thead>
+    <thead><tr><th>순위</th><th>브랜드</th><th>점수</th><th>GenRank 원문</th></tr></thead>
     <tbody>
-      <tr><td class="rt">1</td><td><strong>{{ cat.current.leader_name }}</strong></td><td class="rt">{{ '%.1f'|format(cat.current.leader_score) if cat.current.leader_score is not none else '-' }}</td></tr>
+      <tr>
+        <td class="rt">1</td>
+        <td><a class="brand-ext" href="{{ gr_entity_url(cat.current.leader_slug) }}" target="_blank" rel="noopener"><strong>{{ cat.current.leader_name }}</strong> <small aria-hidden="true">↗</small></a></td>
+        <td class="rt">{{ '%.1f'|format(cat.current.leader_score) if cat.current.leader_score is not none else '-' }}</td>
+        <td class="rt"><a class="genrank-link" href="{{ gr_entity_url(cat.current.leader_slug) }}" target="_blank" rel="noopener" aria-label="{{ cat.current.leader_name }} GenRank.com 브랜드 페이지">↗ GenRank</a></td>
+      </tr>
       {% if cat.current.runner_up_name %}
-      <tr><td class="rt">2</td><td>{{ cat.current.runner_up_name }}</td><td class="rt">{{ '%.1f'|format(cat.current.runner_up_score) if cat.current.runner_up_score is not none else '-' }}</td></tr>
+      <tr>
+        <td class="rt">2</td>
+        <td><a class="brand-ext" href="{{ gr_entity_url(cat.current.runner_up_slug) }}" target="_blank" rel="noopener">{{ cat.current.runner_up_name }} <small aria-hidden="true">↗</small></a></td>
+        <td class="rt">{{ '%.1f'|format(cat.current.runner_up_score) if cat.current.runner_up_score is not none else '-' }}</td>
+        <td class="rt"><a class="genrank-link" href="{{ gr_entity_url(cat.current.runner_up_slug) }}" target="_blank" rel="noopener" aria-label="{{ cat.current.runner_up_name }} GenRank.com 브랜드 페이지">↗ GenRank</a></td>
+      </tr>
       {% endif %}
       {% if cat.current.third_name %}
-      <tr><td class="rt">3</td><td>{{ cat.current.third_name }}</td><td class="rt">{{ '%.1f'|format(cat.current.third_score) if cat.current.third_score is not none else '-' }}</td></tr>
+      <tr>
+        <td class="rt">3</td>
+        <td><a class="brand-ext" href="{{ gr_entity_url(cat.current.third_slug) }}" target="_blank" rel="noopener">{{ cat.current.third_name }} <small aria-hidden="true">↗</small></a></td>
+        <td class="rt">{{ '%.1f'|format(cat.current.third_score) if cat.current.third_score is not none else '-' }}</td>
+        <td class="rt"><a class="genrank-link" href="{{ gr_entity_url(cat.current.third_slug) }}" target="_blank" rel="noopener" aria-label="{{ cat.current.third_name }} GenRank.com 브랜드 페이지">↗ GenRank</a></td>
+      </tr>
       {% endif %}
     </tbody>
   </table>
-  <p class="note">점수(GenRank.com score)는 같은 분야·같은 주 안에서만 비교합니다.</p>
+  <p class="note">점수(GenRank.com score)는 같은 분야·같은 주 안에서만 비교합니다. 브랜드 이름을 누르면 GenRank.com 브랜드 페이지로 갑니다.</p>
 </section>
 
-<section class="block">
-  <h2>역대 1위 타임라인</h2>
+<section class="block" id="timeline">
+  <h2>역대 1위 타임라인 <span class="h2-sub">측정 주마다 GenRank.com 에디션 원문 링크</span></h2>
   <table class="rank-table timeline">
-    <thead><tr><th>측정 주</th><th>1위</th><th>점수</th><th>2위와 격차</th><th>변동</th></tr></thead>
+    <thead><tr><th>측정 주</th><th>1위</th><th>점수</th><th>2위와 격차</th><th>변동</th><th>GenRank 원문</th></tr></thead>
     <tbody>
     {% for wp in cat.timeline %}
       <tr{% if loop.last %} class="now"{% endif %}>
-        <td class="wk">{{ wp.week_start }}</td>
-        <td><strong>{{ wp.leader_name or '-' }}</strong>{% if wp.runner_up_name %}<small> · 2위 {{ wp.runner_up_name }}</small>{% endif %}</td>
-        <td class="rt">{{ '%.1f'|format(wp.leader_score) if wp.leader_score is not none else '-' }}</td>
-        <td class="rt">{{ wp.gap_pct|gap }}</td>
-        <td>{% if loop.first %}기록 시작{% elif wp.leader_id != cat.timeline[loop.index0 - 1].leader_id %}<span class="accent">교체</span> ← {{ cat.timeline[loop.index0 - 1].leader_name }}{% else %}유지{% endif %}</td>
+        <td class="wk" data-label="측정 주"><strong>{{ wp.week_start }}</strong><small class="wl">{{ wp.week_start|week_label }} 주</small></td>
+        <td data-label="1위"><strong>{% if wp.leader_slug %}<a href="{{ gr_entity_url(wp.leader_slug) }}" target="_blank" rel="noopener">{{ wp.leader_name }}</a>{% else %}{{ wp.leader_name or '-' }}{% endif %}</strong>{% if wp.runner_up_name %}<small> · 2위 {{ wp.runner_up_name }}</small>{% endif %}</td>
+        <td class="rt" data-label="점수">{{ '%.1f'|format(wp.leader_score) if wp.leader_score is not none else '-' }}</td>
+        <td class="rt" data-label="2위와 격차">{{ wp.gap_pct|gap }}</td>
+        <td data-label="변동">{% if loop.first %}기록 시작{% elif wp.leader_id != cat.timeline[loop.index0 - 1].leader_id %}<span class="accent">교체</span> ← {{ cat.timeline[loop.index0 - 1].leader_name }}{% else %}유지{% endif %}</td>
+        <td class="rt" data-label="GenRank 원문"><a class="genrank-link" href="{{ gr_week_url(wp.week_start, cat.key) }}" target="_blank" rel="noopener" aria-label="{{ wp.week_start }} {{ wp.week_start|week_label }} 주간 에디션 GenRank.com 원문">↗ {{ wp.week_start|week_label }}</a></td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="note">비교 가능한 {{ cat.depth.depth }}개 회차만 실었다.{% if cat.depth.unversioned_weeks %} 버전이 기록되지 않은 {{ cat.depth.unversioned_weeks|length }}개 회차는 비교에서 뺐다.{% endif %}{% if cat.depth.truncated %} 보관 상한에 닿아 임기가 더 길 수 있다.{% endif %}</p>
+  <p class="note">비교 가능한 {{ cat.depth.depth }}개 회차만 실었다.{% if cat.depth.unversioned_weeks %} 버전이 기록되지 않은 {{ cat.depth.unversioned_weeks|length }}개 회차는 비교에서 뺐다.{% endif %}{% if cat.depth.truncated %} 보관 상한에 닿아 임기가 더 길 수 있다.{% endif %} ‘↗ 2026-52’ 는 그 주의 GenRank.com 주간 에디션(영구 주소)으로 갑니다.</p>
 </section>
 
-<section class="block source-block">
+<section class="block source-block" id="source">
   <h2>데이터와 출처</h2>
-  <p>측정 주 {{ digest.week_start }} (일요일 00:00 KST 시작) · 방법론 v{{ digest.methodology_version or '-' }} · 보관 회차 {{ cat.depth.total_weeks }}주 중 비교 가능 {{ cat.depth.depth }}주</p>
-  <p>원문: <a href="{{ genrank_category_url }}" rel="noopener">{{ cat.name }} — GenRank.com</a></p>
-  <p><strong>출처: GenRank.com</strong></p>
+  <p>측정 주 {{ digest.week_start }} ({{ digest.week_start|week_label }} 주간 에디션 · 일요일 00:00 KST 시작) · 방법론 v{{ digest.methodology_version or '-' }} · 보관 회차 {{ cat.depth.total_weeks }}주 중 비교 가능 {{ cat.depth.depth }}주</p>
+  <ul class="source-links">
+    <li><a class="source-link" href="{{ genrank_category_url }}" target="_blank" rel="noopener"><strong>GenRank.com {{ cat.name }} 원문</strong> — 현재 순위·질문 전체 <span aria-hidden="true">↗</span></a></li>
+    <li><a class="source-link" href="{{ genrank_week_url }}" target="_blank" rel="noopener"><strong>GenRank.com {{ cat.name }} {{ digest.week_start|week_label }} 에디션</strong> — 이 페이지의 {{ digest.week_start }} 측정 주 원문 <span aria-hidden="true">↗</span></a></li>
+    <li><a class="source-link" href="{{ genrank_methodology_url }}" target="_blank" rel="noopener">GenRank.com 방법론 v{{ digest.methodology_version or '-' }} <span aria-hidden="true">↗</span></a></li>
+  </ul>
+  <p><strong>출처: GenRank.com</strong> — 이 사이트의 순위·점수는 GenRank.com API v2 로 읽은 데이터이며, GenRank.com 은 이 사이트를 운영하거나 보증하지 않습니다.</p>
 </section>
 {% else %}
 <section class="lead">
   <p class="kicker">분야별 왕좌 기록</p>
   <h1 class="display">{{ cat.name }}</h1>
-  <p class="dek">이 분야는 아직 비교할 수 있는 순위 기록이 없다.</p>
+  <p class="dek">이 분야는 아직 비교할 수 있는 순위 기록이 없다. GenRank.com 원문에서 이번 주 순위를 확인할 수 있다.</p>
+  <p class="hero-links">
+    <a class="hero-gr" href="{{ genrank_category_url }}" target="_blank" rel="noopener"><strong>GenRank.com {{ cat.name }} 원문</strong> ↗</a>
+  </p>
 </section>
 {% endif %}
 {% endblock %}

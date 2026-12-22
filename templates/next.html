@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">Who Holds Next? · 흔들리는 왕좌 판정기 · {{ digest.week_start }} 주 기준</p>
+  <h1 class="display">다음 주에 흔들릴 <em class="accent">왕좌 {{ sig_counts.hot }}곳</em></h1>
+  <p class="dek">임기·왕좌 방어율·1·2위 격차를 합쳐 <strong>흔들림 점수</strong>(0~100)를 매기고, 과거 주간 전이 {{ signal_model.total|num }}건을 같은 규칙으로 되짚어 등급별 실제 교체율을 확인했다. 점수가 높을수록 다음 주에 1위가 바뀔 가능성이 크다는 뜻이며, 예측을 보장하지 않는다.</p>
+  <dl class="figures figures-3">
+    <div><dt>교체 임박 (55+)</dt><dd class="num accent">{{ sig_counts.hot }}<small>곳</small></dd></div>
+    <div><dt>경계 (32~54)</dt><dd class="num">{{ sig_counts.warn }}<small>곳</small></dd></div>
+    <div><dt>안정 (0~31)</dt><dd class="num">{{ sig_counts.calm }}<small>곳</small></dd></div>
+  </dl>
+  <p class="note">흔들림 점수 = 격차 점수(최대 45, 15% 이상이면 0) + 방어율 점수(최대 30, 100%면 0) + 새 왕 점수(1주 15·2주 8·3주+ 0). <a href="{{ site.url }}/about/#signal">계산법 자세히</a></p>
+</section>
+
+<section class="block" id="backtest">
+  <h2>실측 백테스트 — 이 신호는 과거에 얼마나 맞았나</h2>
+  <p class="note">2026-10-25 ~ 2026-12-20 비교 가능 9주에서 만들 수 있는 모든 주간 전이(주 t의 상태 → 주 t+1의 실제 교체 여부) {{ signal_model.total|num }}건을 같은 규칙으로 분류한 결과다. 전체 평균 교체율은 {{ signal_model.rate }}%({{ signal_model.flips|num }}건 / {{ signal_model.total|num }}건).</p>
+  <table class="rank-table backtest">
+    <thead><tr><th>신호 등급</th><th>점수</th><th>과거 전이 표본</th><th>실제 다음 주 교체</th><th>실측 교체율</th></tr></thead>
+    <tbody>
+    {% for key, label in sig_levels %}
+      {% set row = signal_model['levels'][key] %}
+      <tr>
+        <td><span class="sig sig-{{ key }}">{{ label }}</span></td>
+        <td>{% if key == 'hot' %}55~100{% elif key == 'warn' %}32~54{% else %}0~31{% endif %}</td>
+        <td class="rt">{{ row.n|num }}건</td>
+        <td class="rt">{{ row.flips|num }}건</td>
+        <td class="rt"><strong>{{ row.rate }}%</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">표본이 {{ signal_model.total|num }}건뿐인 8번의 전이 구간이라 등급별 확률은 오차가 크다. 신호는 ‘어디를 먼저 보면 되는지’ 순서를 정하는 용도로만 쓰고, 실제 순위는 GenRank.com 원문에서 확인하라.</p>
+</section>
+
+<section class="block" id="all">
+  <h2>561개 분야 전체 판정 <span class="h2-sub">흔들림 점수 높은 순</span></h2>
+  <div class="next-filter">
+    <label for="next-filter-input" class="sr-only">분야 이름 검색</label>
+    <input id="next-filter-input" type="search" autocomplete="off" placeholder="분야·브랜드 이름으로 561곳 거르기">
+    <div class="next-filter-chips" role="group" aria-label="신호 등급으로 거르기">
+      <button type="button" class="chip is-active" data-next-level="all">전체</button>
+      <button type="button" class="chip" data-next-level="hot">교체 임박</button>
+      <button type="button" class="chip" data-next-level="warn">경계</button>
+      <button type="button" class="chip" data-next-level="calm">안정</button>
+    </div>
+    <p class="note" id="next-filter-count" aria-live="polite">561개 분야</p>
+  </div>
+  <ol class="next-list full" id="next-list">
+  {% for d, s in rows %}
+    <li id="{{ d.key }}" data-level="{{ s.level }}" data-search="{{ d.name }} {{ d.current.leader_name }}">
+      <span class="rk">{{ loop.index }}</span>
+      <span class="next-name">
+        <a class="cat" href="{{ site.url }}/c/{{ d.key }}/">{{ d.name }}</a>
+        <a class="genrank-link" href="{{ gr_cat_url(d.key) }}" target="_blank" rel="noopener" aria-label="{{ d.name }} GenRank.com 원문">↗ GenRank</a>
+      </span>
+      <span class="next-leader"><a href="{{ gr_entity_url(d.current.leader_slug) }}" target="_blank" rel="noopener">{{ d.current.leader_name }} <small aria-hidden="true">↗</small></a>{% if d.changed_this_week %} <small class="accent">이번 주 교체</small>{% endif %}</span>
+      <span class="next-meta">임기 {{ d.reign_weeks }}주 · 방어율 {{ d.defense_rate|pct(0) }} · 격차 {{ d.gap_pct|gap }}</span>
+      <span class="next-score"><span class="sig sig-{{ s.level }}">{{ s.label }}</span> <strong>{{ '%.0f'|format(s.score) }}</strong><small>/100</small></span>
+    </li>
+  {% endfor %}
+  </ol>
+  <p class="note" id="next-filter-empty" hidden>조건에 맞는 분야가 없습니다. 다른 이름으로 검색하거나 ‘전체’를 눌러 보세요.</p>
+</section>
+{% endblock %}

@@ -98,3 +98,46 @@ data/snapshots/ko/2026-12-20/          ← 측정 주(week_start)마다 폴더 �
 - `client.py`: 호출 간격 페이싱(min_interval 2.1s) · 429/503 은 `Retry-After`(body `retry_after_seconds` 우선) 만큼 쉬고 재시도 · ETag/`If-None-Match`(304) · `X-RateLimit-*`·`X-Quota-*` 를 `last_quota` 에 기록 · 키는 로그·예외에 찍지 않는다.
 - 사용하지 않는 것: `/questions/results`(질문 하나당 1건으로 일 한도 차감), `/entities/*`, `/sources`, `/regions`. (향후 확장 후보)
 - **Mock 모드**: `fetch_snapshot.py --mock` / `build_site.py --mock`. `genrank/mock.py` 가 API 와 같은 모양의 응답(runs·categories·histories)을 고정 시드로 만든다 → 같은 정규화·분석·렌더 경로를 탄다.
+
+## 6. 2차 업그레이드 데이터 — 흔들리는 왕좌 신호와 `/data/index.json` (2026-12-22)
+
+### 6.1 흔들림 점수 (`genrank/signal.py`)
+
+- `pressure(gap_pct, defense_rate, reign_weeks)` =
+  `clamp((15−gap)/15,0,1)×45 + (1−defense/100)×30 + (1주 15 · 2주 8 · 3주+ 0)` → 100 상한.
+- 등급: `hot`(교체 임박) ≥55 · `warn`(경계) 32~54 · `calm`(안정) ≤31.
+- `backtest(categories)` — 모든 분야의 timeline 에서 주 t의 상태(임기·방어율·격차·교체 여부)로 등급을 매기고 주 t+1의 실제 1위 교체 여부와 대조. 2026-12-20 스냅샷: 총 4,443건 · 전체 교체율 15.6% · hot 44.5%(266/598) · warn 34.0%(248/729) · calm 5.8%(180/3116).
+- `week_label("2026-12-20") == "2026-52"` — 일요일 시작 주의 다음 날 월요일 ISO 주차. GenRank.com 주간 에디션 URL `/ko-kr/w/{주차}/c/{key}` 에 쓴다(실제 페이지의 이전/다음 주 링크와 일치 확인).
+- `gap_trend_svg(timeline)` — 주별 1·2위 격차(%) 선 그래프 SVG(교체 주 빨간 점·점선, 현재 빈 점).
+
+### 6.2 `/data/index.json` (클라이언트 감시·검색·비교용)
+
+빌드가 `dist/data/index.json` 으로 생성한다(공개 페이지와 같은 계산 결과, 561개 분야, 약 421KB · gzip 67KB).
+
+```json
+{
+ "schema": 1, "source": "GenRank.com",
+ "week_start": "2026-12-20", "week_label": "2026-52",
+ "weeks": ["2026-10-25", "…", "2026-12-20"],
+ "site_url": "https://onstarstudio.github.io/genrank-1st-term",
+ "categories": [{
+   "key": "places-travel-beaches", "name": "해변",
+   "leader": "강릉 경포대해수욕장", "leader_slug": "강릉-경포대해수욕장", "runner": "제주 협재해수욕장",
+   "reign": 1, "open_start": false, "gap": 2.4538, "defense": 87.5,
+   "changed": true, "prev": "제주 협재해수욕장", "prev_reign": 8,
+   "pressure": 56.4, "level": "hot", "label": "교체 임박", "rate": 44.5, "n": 598,
+   "weeks": ["2026-10-25", "…", "2026-12-20"],
+   "series": [53.5, "…", 2.454], "changes": [0, 0, 0, 0, 0, 0, 0, 0, 1],
+   "url": "…/c/places-travel-beaches/",
+   "genrank": "https://www.genrank.com/ko-kr/c/places-travel-beaches",
+   "genrank_week": "https://www.genrank.com/ko-kr/w/2026-52/c/places-travel-beaches"
+ }]
+}
+```
+
+### 6.3 브라우저 저장·다운로드
+
+- `localStorage["gr.watch.v1"]` — 감시 분야 키 배열(최대 40). 서버 전송 없음.
+- `?watch=키,키` — 공유 감시 목록(받는 사람이 ‘내 감시에 저장’ 가능). `?compare=키,키` — 두 분야 맞대결.
+- `.ics` — 클라이언트 생성. `DTSTART;TZID=Asia/Seoul:{다음 주 월요일}T090000` · `RRULE:FREQ=WEEKLY;BYDAY=MO` · `VALARM TRIGGER:-PT15M` · `DESCRIPTION` 에 감시 현황·링크.
+- CSV(UTF-8 BOM) · JSON · 요약 텍스트 복사 · 주간 공유 카드 PNG(`/cards/week-{주}.png`).

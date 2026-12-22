@@ -1,0 +1,51 @@
+{# 「Who Holds Next?」 — 흔들리는 왕좌 판정기 (홈). 계산은 genrank/signal.py, 비교 UI 는 app.js. #}
+{% set hot = signal_model['levels']['hot'] %}
+{% set warn = signal_model['levels']['warn'] %}
+{% set calm = signal_model['levels']['calm'] %}
+<section class="block next-panel" id="next" aria-labelledby="next-title">
+  <p class="kicker">Who Holds Next? · 흔들리는 왕좌 판정기</p>
+  <h2 id="next-title">다음 주에 흔들릴 왕좌 <em class="accent">{{ sig_counts.hot }}곳</em></h2>
+  <p class="dek dek-small">임기·방어율·1·2위 격차를 합쳐 <strong>흔들림 점수</strong>(0~100)를 매깁니다. 과거 {{ signal_model.total|num }}번의 주간 전이를 같은 규칙으로 되짚은 결과 — 교체 임박 <strong>{{ hot.rate }}%</strong> · 경계 <strong>{{ warn.rate }}%</strong> · 안정 <strong>{{ calm.rate }}%</strong> (전체 평균 {{ signal_model.rate }}%). 점수가 높을수록 다음 주에 1위가 바뀔 가능성이 크다는 뜻이며, 예측을 보장하지 않습니다.</p>
+
+  <div class="next-legend" aria-label="신호 범례">
+    <span class="sig sig-hot">교체 임박</span><span class="sig-note">점수 55+</span>
+    <span class="sig sig-warn">경계</span><span class="sig-note">32~54</span>
+    <span class="sig sig-calm">안정</span><span class="sig-note">0~31</span>
+    <span class="sig-note">이번 주 현재: 임박 {{ sig_counts.hot }}곳 · 경계 {{ sig_counts.warn }}곳 · 안정 {{ sig_counts.calm }}곳</span>
+  </div>
+
+  <ol class="next-list">
+  {% for d, s in next_top %}
+    <li>
+      <span class="rk">{{ loop.index }}</span>
+      <span class="next-name">
+        <a class="cat" href="{{ site.url }}/c/{{ d.key }}/">{{ d.name }}</a>
+        <a class="genrank-link" href="{{ gr_cat_url(d.key) }}" target="_blank" rel="noopener" aria-label="{{ d.name }} GenRank.com 원문">↗ GenRank</a>
+      </span>
+      <span class="next-leader"><a href="{{ gr_entity_url(d.current.leader_slug) }}" target="_blank" rel="noopener">{{ d.current.leader_name }} <small aria-hidden="true">↗</small></a>{% if d.changed_this_week %} <small class="accent">이번 주 교체</small>{% endif %}</span>
+      <span class="next-meta">임기 {{ d.reign_weeks }}주 · 방어율 {{ d.defense_rate|pct(0) }} · 격차 {{ d.gap_pct|gap }}</span>
+      <span class="next-score"><span class="sig sig-{{ s.level }}">{{ s.label }}</span> <strong>{{ '%.0f'|format(s.score) }}</strong><small>/100</small></span>
+    </li>
+  {% endfor %}
+  </ol>
+  <p class="more"><a href="{{ site.url }}/next/">561개 분야 전체 판정 보기 →</a> · <a href="{{ site.url }}/about/#signal">흔들림 점수 계산법 →</a></p>
+
+  <div class="duel" id="duel">
+    <h3>두 분야 1위 방어력 맞대결</h3>
+    <p class="note">분야 두 곳을 골라 연속 1위 임기·왕좌 방어율·1·2위 격차·교체 이력·흔들림 신호를 나란히 비교합니다. 결과는 <code>?compare=</code> 링크로 공유됩니다.</p>
+    <div class="duel-controls">
+      <label class="duel-field">분야 A
+        <input id="duel-a" list="cat-datalist" autocomplete="off" placeholder="예: 해변">
+      </label>
+      <label class="duel-field">분야 B
+        <input id="duel-b" list="cat-datalist" autocomplete="off" placeholder="예: 피부과">
+      </label>
+      <button type="button" id="duel-go" class="btn btn-solid">맞대결</button>
+    </div>
+    <datalist id="cat-datalist">
+      {% for d in digest.categories %}<option value="{{ d.name }}"></option>{% endfor %}
+    </datalist>
+    <div id="duel-result" class="duel-result" aria-live="polite"></div>
+    <noscript><p class="empty">맞대결 비교는 브라우저 JavaScript가 켜져 있을 때 동작합니다. <a href="{{ site.url }}/next/">전체 판정 목록</a>에서 분야별 점수를 볼 수 있습니다.</p></noscript>
+  </div>
+</section>

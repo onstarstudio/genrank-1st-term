@@ -12,22 +12,24 @@
 {% endblock %}
 {% block content %}
 <section class="lead">
-  <p class="kicker">분야 전체 목록 · {{ digest.week_start }} 주</p>
+  <p class="kicker">분야 전체 목록 · {{ digest.week_start }} 주 (GenRank {{ digest.week_start|week_label }})</p>
   <h1 class="display">{{ digest.categories|length }}개 분야의 <em class="accent">1위와 임기</em></h1>
-  <p class="dek">GenRank.com 한국어 지수에서 순위가 있는 분야를 모두 실었다. 분야 이름을 누르면 임기 타임라인·방어율·접전도가 있는 페이지로 간다.</p>
+  <p class="dek">GenRank.com 한국어 지수에서 순위가 있는 분야를 모두 실었다. 분야 이름을 누르면 임기 타임라인·방어율·접전도·흔들림 신호가 있는 페이지로 가고, <strong>↗</strong> 를 누르면 GenRank.com 원문으로 간다.</p>
+  <p class="note">내 분야만 따로 모아 매주 월요일 점검 알림(.ics)을 받으려면 <a href="{{ site.url }}/#watch">내 분야 왕좌 감시</a>를 쓰세요.</p>
 </section>
 
 {% for top, items in tree.items() %}
 <section class="block cat-group">
-  <h2>{% if top in by_key %}<a href="{{ site.url }}/c/{{ top }}/">{{ by_key[top].name }}</a>{% else %}{{ top }}{% endif %}</h2>
+  <h2>{% if top in by_key %}<a href="{{ site.url }}/c/{{ top }}/">{{ by_key[top].name }}</a>{% else %}{{ top }}{% endif %} <span class="h2-sub">{{ items|length }}개</span></h2>
   <ul class="cat-grid">
   {% for c in items %}
     <li>
-      <a href="{{ site.url }}/c/{{ c.key }}/">
+      <a class="cat-main" href="{{ site.url }}/c/{{ c.key }}/">
         <span class="cn">{{ c.name }}</span>
         <span class="cl">{{ c.current.leader_name if c.current else '-' }}</span>
         <span class="cr"><strong>{{ c.reign_weeks }}</strong>주{% if c.reign_open_start %}+{% endif %}</span>
       </a>
+      <a class="genrank-link cat-gr" href="{{ gr_cat_url(c.key) }}" target="_blank" rel="noopener" aria-label="{{ c.name }} GenRank.com 원문" title="GenRank.com {{ c.name }} 원문">↗</a>
     </li>
   {% endfor %}
   </ul>

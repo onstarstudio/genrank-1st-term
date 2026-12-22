@@ -1,0 +1,57 @@
+{# 「내 분야 왕좌 감시」 — 홈 히어로 직후. 동작은 static/app.js (localStorage + .ics). #}
+<section class="block watch-panel" id="watch" aria-labelledby="watch-title">
+  <div class="watch-head">
+    <p class="kicker">내 분야 왕좌 감시 · Watch your throne</p>
+    <h2 id="watch-title">매주 월요일 아침, 내 분야 1위만 30초에 확인</h2>
+    <p class="dek dek-small">관심 분야를 저장하면 이번 주 교체 여부를 한눈에 보여 주고, <strong>다음 주 월요일 오전 9시 점검 알림(.ics)</strong>을 캘린더에 넣어 드립니다. 저장한 목록은 이 브라우저에만 남습니다 — 서버로 보내지 않습니다.</p>
+  </div>
+
+  <div class="watch-search" role="search">
+    <label for="watch-search-input" class="sr-only">561개 분야 검색</label>
+    <input id="watch-search-input" type="search" inputmode="search" autocomplete="off" spellcheck="false"
+           placeholder="561개 분야 검색 — 예: 해변, 피부과, 클라우드 스토리지, 번역 앱"
+           aria-describedby="watch-search-note">
+    <button type="button" id="watch-search-btn" class="btn btn-solid">분야 찾기</button>
+  </div>
+  <p class="note" id="watch-search-note">분야 이름이나 1위 브랜드 이름으로 검색됩니다(예: <code>해변</code>, <code>강릉 경포대해수욕장</code>). 결과에서 <strong>★ 관심 분야 저장</strong>을 누르면 감시 목록에 쌓입니다.</p>
+  <ul class="watch-results" id="watch-results" aria-live="polite"></ul>
+  <div class="watch-presets" id="watch-presets" aria-label="빠른 추가">
+    <span class="presets-label">빠른 추가</span>
+    <button type="button" class="chip" data-watch-add="places-travel-beaches">해변</button>
+    <button type="button" class="chip" data-watch-add="services-health-dermatology">피부과</button>
+    <button type="button" class="chip" data-watch-add="software-productivity-storage">클라우드 스토리지 및 파일 공유</button>
+    <button type="button" class="chip" data-watch-add="software-lifestyle-translation">번역 앱</button>
+    <button type="button" class="chip" data-watch-add="software-security">보안 및 개인정보</button>
+    <button type="button" class="chip" data-watch-add="software-industry-booking">매장 예약 및 고객관리</button>
+  </div>
+
+  <div class="watch-board" id="watch-board">
+    <div class="watch-board-head">
+      <h3>내 감시 분야 현황 <span class="watch-count" id="watch-count" aria-live="polite"></span></h3>
+      <button type="button" class="btn btn-small" id="watch-clear" hidden>전체 해제</button>
+    </div>
+    <p class="watch-summary" id="watch-status-summary" aria-live="polite"></p>
+    <div id="watch-empty" class="empty-state">
+      <p class="empty-title">아직 감시하는 분야가 없습니다</p>
+      <ol class="empty-steps">
+        <li>위 검색창에 내 사업·관심 분야 이름을 치거나, <strong>빠른 추가</strong>에서 하나를 고릅니다. (561개 분야 · 1위 브랜드 이름으로도 검색)</li>
+        <li><strong>★ 관심 분야 저장</strong>을 누르면 이 브라우저(localStorage)에 남고, 다음에 이 페이지를 열 때 자동으로 불러옵니다.</li>
+        <li><strong>다음 주 점검 알림 저장 (.ics)</strong>을 눌러 캘린더에 넣으면 매주 월요일 오전 9시에 점검 리마인더가 울립니다.</li>
+      </ol>
+    </div>
+    <div id="watch-shared" class="watch-shared" hidden></div>
+    <ul id="watch-list" class="watch-list" aria-label="감시 중인 분야"></ul>
+  </div>
+
+  <div class="watch-actions" id="watch-actions" aria-label="감시 목록 내보내기와 공유">
+    <button type="button" class="btn btn-solid" id="watch-ics">다음 주 점검 알림 저장 (.ics)</button>
+    <button type="button" class="btn" id="watch-copy">변경 요약 복사</button>
+    <button type="button" class="btn" id="watch-share">공유 링크 복사 (?watch=)</button>
+    <a class="btn" id="watch-card-dl" href="{{ site.url }}/cards/week-{{ latest_week }}.png" download>주간 공유 카드 저장 (PNG)</a>
+    <button type="button" class="btn" id="watch-csv">감시 목록 CSV</button>
+    <button type="button" class="btn" id="watch-json">감시 목록 JSON</button>
+  </div>
+  <p class="note watch-msg" id="watch-msg" role="status" aria-live="polite"></p>
+  <p class="note" id="watch-error" role="alert" hidden></p>
+  <noscript><p class="empty">감시 목록 검색·저장·.ics 알림은 브라우저 JavaScript가 켜져 있을 때 동작합니다. 561개 분야 목록은 <a href="{{ site.url }}/categories/">분야 전체</a>에서 볼 수 있습니다.</p></noscript>
+</section>

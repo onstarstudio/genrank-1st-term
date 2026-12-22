@@ -14,13 +14,13 @@
 <section class="lead">
   <p class="kicker">방법론과 출처</p>
   <h1 class="display">「1위의 임기」는 <em class="accent">이렇게</em> 셉니다</h1>
-  <p class="dek">AI 6곳이 매주 바꾸는 마음. 이 사이트는 “누가 1위인가”가 아니라 “그 1위가 얼마나 오래 버텼는가”를 기록한다.</p>
+  <p class="dek">마케터·운영자를 위한 AI 1위 왕좌 감시기. AI 6곳이 매주 바꾸는 마음 — “누가 1위인가”가 아니라 “그 1위가 얼마나 오래 버텼는가”를 기록하고, 내 분야만 골라 매주 월요일 아침에 점검하게 해 준다.</p>
 </section>
 
 <section class="block prose">
   <h2>정의</h2>
   <dl class="defs">
-    <div><dt>측정 주 (week)</dt><dd>GenRank.com 한국어 지수의 주 단위. 일요일 00:00 KST 에 시작하며 <code>YYYY-MM-DD</code> 로 적는다(예: {{ latest_week }}). 측정 실행은 그 주 일요일에 돌고, 완료된 회차의 숫자는 바뀌지 않는다.</dd></div>
+    <div><dt>측정 주 (week)</dt><dd>GenRank.com 한국어 지수의 주 단위. 일요일 00:00 KST 에 시작하며 <code>YYYY-MM-DD</code> 로 적는다(예: {{ latest_week }}). 측정 실행은 그 주 일요일에 돌고, 완료된 회차의 숫자는 바뀌지 않는다. GenRank.com 주간 에디션 주차 라벨(예: {{ latest_week|week_label }})은 일요일 시작 주의 다음 날 월요일이 속한 ISO 주차다.</dd></div>
     <div><dt>임기 (reign)</dt><dd>그 분야에서 <strong>연속으로 1위</strong>인 주 수. 비교 가능한 회차만 센다. 측정 기록의 첫 주부터 계속 1위면 숫자 뒤에 ‘+’를 붙인다(그 전까지 더 길었을 수 있다는 뜻).</dd></div>
     <div><dt>왕좌 교체 (throne change)</dt><dd>직전 비교 회차의 1위와 이번 회차 1위가 다른 것. 내려온 왕이 그 자리를 지킨 주 수를 함께 보여 준다.</dd></div>
     <div><dt>왕좌 방어율 (defense rate)</dt><dd>비교 가능한 ‘전이(한 주 → 다음 주)’ 중 1위가 그대로 유지된 비율. 분야별 값은 그 분야의 전체 전이에서, 주간 값은 그 주에 비교 가능한 전체 분야에서 센다.</dd></div>
@@ -29,15 +29,97 @@
   </dl>
 </section>
 
+<section class="block prose" id="signal">
+  <h2>흔들리는 왕좌 신호 (Who Holds Next?) — 계산법</h2>
+  <p>외부 예측 모델이 아니라, 이미 가진 <strong>과거 전이 기록</strong>을 같은 규칙으로 되짚어(backtest) 만든 경험적 신호다.</p>
+  <ol>
+    <li><strong>격차 점수</strong> — 1·2위 격차가 작을수록 높다. <code> clamp((15 − gap%) / 15, 0, 1) × 45 </code> (격차 0%면 45점, 15% 이상이면 0점).</li>
+    <li><strong>방어율 점수</strong> — 왕좌 방어율이 낮을수록 높다. <code>(1 − 방어율/100) × 30</code> (0%면 30점, 100%면 0점).</li>
+    <li><strong>새 왕 점수</strong> — 연속 1위 임기가 짧을수록 높다. 1주 15점, 2주 8점, 3주 이상 0점.</li>
+  </ol>
+  <p>합계를 100점 상한으로 자른 <strong>흔들림 점수</strong>로 등급을 나눈다 — <span class="sig sig-hot">교체 임박</span> 55점 이상 · <span class="sig sig-warn">경계</span> 32~54점 · <span class="sig sig-calm">안정</span> 0~31점.</p>
+  <p>이번 스냅샷의 비교 가능 9주에서 만들 수 있는 주간 전이 <strong>{{ signal_model.total|num }}건</strong>을 같은 규칙으로 분류한 실측 결과:</p>
+  <table class="rank-table backtest">
+    <thead><tr><th>신호 등급</th><th>점수</th><th>과거 전이 표본</th><th>실제 다음 주 교체</th><th>실측 교체율</th></tr></thead>
+    <tbody>
+    {% for key, label in sig_levels %}
+      {% set row = signal_model['levels'][key] %}
+      <tr>
+        <td><span class="sig sig-{{ key }}">{{ label }}</span></td>
+        <td>{% if key == 'hot' %}55~100{% elif key == 'warn' %}32~54{% else %}0~31{% endif %}</td>
+        <td class="rt">{{ row.n|num }}건</td>
+        <td class="rt">{{ row.flips|num }}건</td>
+        <td class="rt"><strong>{{ row.rate }}%</strong></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">전체 평균 교체율은 {{ signal_model.rate }}%({{ signal_model.flips|num }}건 / {{ signal_model.total|num }}건). 표본이 8번의 전이 구간뿐이라 등급별 확률은 오차가 크며, 이 신호는 예측을 보장하지 않는다. 이번 주 현재: 교체 임박 {{ sig_counts.hot }}곳 · 경계 {{ sig_counts.warn }}곳 · 안정 {{ sig_counts.calm }}곳.</p>
+</section>
+
+<section class="block prose" id="watch-method">
+  <h2>내 분야 왕좌 감시 — 브라우저에만 저장</h2>
+  <ul>
+    <li>검색·저장·비교는 모두 브라우저에서 돈다. 클라이언트가 읽는 데이터는 빌드가 만든 <code>/data/index.json</code>(561개 분야 이름·1위·임기·방어율·격차·9주 격차 추세·신호) 하나다.</li>
+    <li>감시 목록은 <code>localStorage</code>(키 <code>gr.watch.v1</code>)에만 남는다. 서버·계정으로 보내지 않는다.</li>
+    <li><strong>다음 주 점검 알림(.ics)</strong>은 브라우저에서 바로 만드는 iCalendar 파일이다. 다음 주 월요일 오전 9시(KST) 시작 · 매주 반복(<code>RRULE:FREQ=WEEKLY;BYDAY=MO</code>) · 15분 전 알람(<code>VALARM</code>) · 설명에 감시 분야의 이번 주 1위와 링크가 들어간다. 캘린더 앱(Apple 캘린더·Google 캘린더·Outlook)에 가져오면 실제로 알림이 울린다.</li>
+    <li>공유 링크 <code>?watch=분야키,분야키</code> 는 목록을 주소에 담아 보낸다. 받는 사람은 같은 현황을 보고 ‘내 감시에 저장’을 누를 수 있다. <code>?compare=A,B</code> 는 두 분야 맞대결 링크다.</li>
+    <li>내보내기: 감시 목록 <strong>CSV</strong>(Excel에서 한글 안 깨짐, UTF-8 BOM) · <strong>JSON</strong> · 변경 요약 텍스트 복사 · 주간 공유 카드 PNG(<code>/cards/week-{{ latest_week }}.png</code>).</li>
+    <li>검색 결과 0건, 저장 목록 비어 있음, 목록을 불러오지 못함(네트워크·저장소 오류)에는 각각 안내 문구를 화면에 보여 준다. 없는 주소는 <code>404.html</code> 로 안내한다.</li>
+  </ul>
+</section>
+
+<section class="block prose" id="api">
+  <h2>GenRank.com API v2 엔드포인트</h2>
+  <p>모든 요청은 서버(빌드 환경변수 <code>GENRANK_API_KEY</code>)에서만 보낸다. 브라우저는 API 를 직접 부르지 않는다(키 없음, CORS 없음). 호출은 인증 <code>Authorization: Bearer …</code>, 간격 유지(분당 30건 → 2.1초), 429/503 <code>Retry-After</code> 대기, ETag/304, 재개 가능 수집을 따른다.</p>
+  <table class="rank-table api-table">
+    <thead><tr><th>메서드·경로</th><th>파라미터</th><th>용도</th><th>호출·캐시 주기</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><code>GET /api/v2/runs</code></td>
+        <td><code>language=ko</code>, <code>weeks=26</code></td>
+        <td>주간 측정 회차와 <code>status=completed</code> 확인, 측정 완료 시각·방법론 버전</td>
+        <td>스냅샷 빌드 시작 때 1회 · 주 1회(월요일 06:00 KST GitHub Actions)</td>
+      </tr>
+      <tr>
+        <td><code>GET /api/v2/categories</code></td>
+        <td><code>language=ko</code>, <code>limit=1000</code></td>
+        <td>카테고리 트리(622개) — 순위 있는 분야 561개 추림, 질문·브랜드 수, 상위 3</td>
+        <td>스냅샷 빌드 때 1회 · 주 1회</td>
+      </tr>
+      <tr>
+        <td><code>GET /api/v2/categories/{key}/history</code></td>
+        <td><code>language=ko</code>, <code>weeks=104</code>, <code>top=3</code></td>
+        <td>분야별 회차 타임라인(1~3위 점수·엔티티·방법론 버전) — 임기·교체·방어율·격차·신호의 원천</td>
+        <td>561개 분야 × 주 1회 · <code>data/snapshots/ko/{주}/histories/*.json</code> 에 캐시(중단 시 이어 받기)</td>
+      </tr>
+      <tr>
+        <td colspan="4" class="api-note">참고(직접 쓰지 않음): <code>/api/v2/categories/{key}</code>, <code>/api/v2/categories/{key}/rankings</code> — 같은 정보를 history 의 <code>top=3</code> 로 받으므로 호출을 아낀다. API 문서: <a href="https://www.genrank.com/api/v2/docs.md" target="_blank" rel="noopener">genrank.com/api/v2/docs.md ↗</a></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">한도: 대회 개발 트랙 키 30/분 · 1,000/일 · 10,000/월(일요일 KST 10/분·100/일 → 수집은 월요일). 561개 분야 전수 수집이 1회 약 561호출, 약 20분.</p>
+</section>
+
 <section class="block prose">
   <h2>데이터와 갱신</h2>
   <ul>
-    <li><strong>출처: GenRank.com</strong> — 모든 순위·점수·회차 정보는 GenRank.com 공개 API v2(<code>/categories</code>, <code>/categories/{key}/history</code>, <code>/runs</code>)로 읽는다. 이 사이트는 GenRank.com 이 운영하거나 보증하지 않는다.</li>
+    <li><strong>출처: GenRank.com</strong> — 모든 순위·점수·회차 정보는 GenRank.com 공개 API v2 로 읽는다. 이 사이트는 GenRank.com 이 운영하거나 보증하지 않는다.</li>
     <li>한국어 지수는 주 1회(일요일 00:00 KST 시작) 새 회차가 나온다. 이 사이트는 새 회차가 <code>completed</code> 로 확인된 뒤 스냅샷을 받아 정적 페이지로 다시 만든다.</li>
-    <li>읽는 경로: <code>/runs?language=ko</code> → <code>/categories?language=ko&amp;limit=1000</code> → 각 분야 <code>/categories/{key}/history?language=ko&amp;weeks=104&amp;top=3</code>.</li>
-    <li>API 키는 서버(빌드 환경변수)에만 두고 페이지·저장소·브라우저에는 넣지 않는다.</li>
     <li>이번 스냅샷: 측정 주 {{ digest.week_start }} · 방법론 v{{ digest.methodology_version or '-' }} · 측정 완료 {{ digest.completed_at|kst_time }} · 순위 있는 분야 {{ digest.with_current }}곳.</li>
+    <li>실제 스냅샷(<code>data/</code>)과 빌드 산출물(<code>dist/</code>)은 공개 저장소에 커밋하지 않는다. 사이트(gh-pages)에는 해설·계산 결과와 공개 페이지 링크만 싣는다.</li>
   </ul>
+</section>
+
+<section class="block prose">
+  <h2>GenRank.com 원문 링크 규칙</h2>
+  <ul>
+    <li><strong>분야 현재 순위</strong>: <code>https://www.genrank.com/ko-kr/c/{분야키}</code> (예: <a href="{{ config_demo_cat }}" target="_blank" rel="noopener">/ko-kr/c/places-travel-beaches ↗</a>)</li>
+    <li><strong>분야 주간 에디션</strong>: <code>https://www.genrank.com/ko-kr/w/{주차}/c/{분야키}</code> (예: <a href="{{ config_demo_week }}" target="_blank" rel="noopener">/ko-kr/w/{{ latest_week|week_label }}/c/places-travel-beaches ↗</a>) — GenRank.com 이 ‘영구 주소’라고 안내하는 측정 주 원문</li>
+    <li><strong>브랜드(엔티티)</strong>: <code>https://www.genrank.com/ko-kr/e/{슬러그}</code> (한글 슬러그는 UTF-8 퍼센트 인코딩)</li>
+    <li><strong>방법론</strong>: <code>https://www.genrank.com/methodology</code></li>
+  </ul>
+  <p>이 링크 규칙은 2026-12-22 GenRank.com 한국어판 실제 화면의 링크에서 확인했다(분야 페이지·주간 에디션 페이지·브랜드 링크 모두 HTTP 200 확인).</p>
 </section>
 
 <section class="block prose">
@@ -53,7 +135,7 @@
 
 <section class="block prose">
   <h2>표기와 라이선스</h2>
-  <p>GenRank.com 데이터는 출처를 밝히면 조회·연구·보도·교육·비즈니스 분석과 자체 제품·서비스 안에서 무료로 쓸 수 있다(GenRank.com 이용약관 3조). 이 사이트는 지수를 그대로 옮긴 또 하나의 순위 데이터베이스나 데이터 상품이 아니라, ‘임기’라는 새로운 계산을 얹은 해설 사이트다. 각 분야 페이지에서 GenRank.com 원문으로 링크한다.</p>
-  <p><a href="{{ genrank_home }}">GenRank.com 한국어 지수</a> · <a href="https://www.genrank.com/terms">이용약관</a></p>
+  <p>GenRank.com 데이터는 출처를 밝히면 조회·연구·보도·교육·비즈니스 분석과 자체 제품·서비스 안에서 무료로 쓸 수 있다(GenRank.com 이용약관 3조). 이 사이트는 지수를 그대로 옮긴 또 하나의 순위 데이터베이스나 데이터 상품이 아니라, ‘임기’라는 새로운 계산과 ‘감시·신호’라는 새 쓰임을 얹은 해설 사이트다. 각 분야 페이지에서 GenRank.com 원문으로 링크한다.</p>
+  <p><a href="{{ genrank_home }}" target="_blank" rel="noopener">GenRank.com 한국어 지수 ↗</a> · <a href="https://www.genrank.com/terms" target="_blank" rel="noopener">이용약관</a></p>
 </section>
 {% endblock %}

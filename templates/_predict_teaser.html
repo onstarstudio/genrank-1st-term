@@ -1,0 +1,20 @@
+{# 「왕좌 예측단」 홈 초대 — 게임 본체는 /predict/ (static/app.js). #}
+{% set lt = last_transition %}
+<section class="block predict-teaser" id="predict" aria-labelledby="predict-title">
+  <div class="predict-teaser-head">
+    <div>
+      <p class="kicker">왕좌 예측단 · The Prediction Club</p>
+      <h2 id="predict-title">이번 주 <em class="accent">3곳</em>, 다음 주 왕좌를 맞혀 보세요</h2>
+    </div>
+    <p class="more"><a href="{{ site.url }}/predict/">예측단 참여하기 →</a></p>
+  </div>
+  <p class="dek dek-small">이번 주 <strong>교체 임박</strong> 신호가 선 {{ sig_counts.hot }}곳 중 3곳을 골라 ‘바뀐다 / 지킨다’에 표를 던지면, 다음 주 데이터가 갱신될 때 자동으로 채점됩니다. 기록은 이 브라우저(localStorage)에만 남고, <code>?pred=</code> 링크로 공유할 수 있습니다.</p>
+  <dl class="figures figures-3">
+    <div><dt>이번 주 교체 임박</dt><dd class="num accent">{{ sig_counts.hot }}<small>곳</small></dd></div>
+    <div><dt>지난주 모델 적중률</dt><dd class="num">{{ lt.levels.hot.rate if lt else '-' }}<small>%</small></dd></div>
+    <div><dt>과거 전이 백테스트</dt><dd class="num">{{ signal_model.total|num }}<small>건</small></dd></div>
+  </dl>
+  {% if lt %}
+  <p class="note">지난주 모델(교체 임박 등급) — {{ lt.from }} → {{ lt.to }} · {{ lt.levels.hot.n }}곳 중 {{ lt.levels.hot.flips }}곳 실제 교체({{ lt.levels.hot.rate }}%). 과거 {{ signal_model.total|num }}건 전이 평균 교체율은 {{ signal_model.rate }}%.</p>
+  {% endif %}
+</section>

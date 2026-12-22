@@ -74,6 +74,33 @@
   function hasKey(key) { return state.watch.indexOf(key) !== -1; }
 
   /* ---------- 인덱스 ---------- */
+  function indexErrorHtml(slow) {
+    if (slow) {
+      return '<strong>응답이 늦어지고 있어요</strong> — 분야 목록 응답이 8초 안에 오지 않아 요청을 중단했습니다. ' +
+        '다시 시도하거나, 아래 정적 목록(분야 전체 561곳)에서 찾아보세요. ' +
+        '<button type="button" class="btn btn-small" data-watch-retry>다시 시도</button>';
+    }
+    return '<strong>분야 목록을 불러오지 못했습니다</strong> — 네트워크 오류 또는 응답 실패(HTTP 오류)입니다. ' +
+      '인터넷 연결을 확인한 뒤 다시 시도하거나, 아래 정적 목록에서 찾아보세요. ' +
+      '<button type="button" class="btn btn-small" data-watch-retry>다시 시도</button>';
+  }
+  function showIndexError(slow) {
+    var html = indexErrorHtml(slow);
+    ['#watch-error', '#pred-error'].forEach(function (sel) {
+      var el = $(sel);
+      if (el) { el.innerHTML = html; el.hidden = false; }
+    });
+    var fb = $('#watch-fallback');
+    if (fb) fb.hidden = false;
+  }
+  function hideIndexError() {
+    ['#watch-error', '#pred-error'].forEach(function (sel) {
+      var el = $(sel);
+      if (el) { el.hidden = true; el.innerHTML = ''; }
+    });
+    var fb = $('#watch-fallback');
+    if (fb) fb.hidden = true;
+  }
   function loadIndex() {
     if (INDEX) return Promise.resolve(INDEX);
     if (indexPromise) return indexPromise;
@@ -99,17 +126,33 @@
           data.byName[c.name.toLowerCase()] = c;
         });
         INDEX = data;
+        hideIndexError();
         return data;
       })
       .catch(function (err) {
         if (timer) clearTimeout(timer);
-        var slow = err && err.name === 'AbortError';
-        showError(slow
-          ? '분야 목록 응답이 8초 넘게 느립니다. 잠시 후 새로고침하거나, 분야 전체 목록(/categories/)에서 찾아보세요.'
-          : '분야 목록을 불러오지 못했습니다(네트워크 오류 또는 응답 실패). 인터넷 연결을 확인한 뒤 새로고침하거나, 분야 전체 목록(/categories/)에서 찾아보세요.');
+        indexPromise = null;                      // ‘다시 시도’ 버튼이 새 요청을 보낼 수 있게
+        showIndexError(err && err.name === 'AbortError');
         throw err;
       });
     return indexPromise;
+  }
+  function onIndexReady() {
+    state.shared = state.shared.filter(function (k) { return !!INDEX.byKey[k]; });
+    if ($('#watch-board') || $('#watch-inline')) { renderWatch(); }
+    if (state.query) renderSearchResults(state.query);
+    if ($('#duel')) applyDuelCompare();
+    if ($('#predict-board')) { syncAllPredSlots(); renderPredHistory(); renderSharedPred(); }
+  }
+  function retryIndex() {
+    if (INDEX) { hideIndexError(); return Promise.resolve(INDEX); }
+    hideIndexError();
+    setMsg('분야 목록을 다시 불러오는 중…');
+    return loadIndex().then(function () {
+      onIndexReady();
+      setMsg('분야 목록을 불러왔습니다.');
+      return INDEX;
+    }).catch(function () { /* showIndexError 가 표시 */ });
   }
 
   function findCategory(text) {
@@ -487,14 +530,14 @@
 
   function initWatchPanel() {
     var board = $('#watch-board');
-    if (!board && !$('#watch-inline')) return;
+    var inline = $('#watch-inline');
+    if (!board && !inline) return;
+    bindWatchEvents();
     loadIndex().then(function () {
-      // 공유 목록에서 유효하지 않은 키 제거
-      state.shared = state.shared.filter(function (k) { return !!INDEX.byKey[k]; });
-      renderWatch();
-      bindWatchEvents();
+      // 공유 목록에서 유효하지 않은 키 제거 + 감시목록·분야 버튼 렌더 (onIndexReady)
+      onIndexReady();
       if (window.location.hash === '#watch') { /* 브라우저 기본 스크롤 */ }
-    }).catch(function () { /* showError 는 loadIndex 에서 처리 */ });
+    }).catch(function () { /* showIndexError 가 처리 */ });
   }
 
   function bindWatchEvents() {
@@ -631,24 +674,27 @@
 
   function initDuel() {
     if (!$('#duel')) return;
-    loadIndex().then(function () {
-      var sp = new URLSearchParams(window.location.search);
-      var cmp = sp.get('compare');
-      if (cmp) {
-        var parts = cmp.split(',');
-        if (parts.length === 2 && INDEX.byKey[parts[0]] && INDEX.byKey[parts[1]]) {
-          $('#duel-a').value = INDEX.byKey[parts[0]].name;
-          $('#duel-b').value = INDEX.byKey[parts[1]].name;
-          runDuel();
-        }
+    var go = $('#duel-go');
+    if (go) go.addEventListener('click', runDuel);
+    ['duel-a', 'duel-b'].forEach(function (id) {
+      var el = $('#' + id);
+      if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runDuel(); } });
+    });
+    loadIndex().then(applyDuelCompare).catch(function () {});
+  }
+
+  function applyDuelCompare() {
+    if (!INDEX || !$('#duel-a') || !$('#duel-b')) return;
+    var sp = new URLSearchParams(window.location.search);
+    var cmp = sp.get('compare');
+    if (cmp) {
+      var parts = cmp.split(',');
+      if (parts.length === 2 && INDEX.byKey[parts[0]] && INDEX.byKey[parts[1]]) {
+        $('#duel-a').value = INDEX.byKey[parts[0]].name;
+        $('#duel-b').value = INDEX.byKey[parts[1]].name;
+        runDuel();
       }
-      var go = $('#duel-go');
-      if (go) go.addEventListener('click', runDuel);
-      ['duel-a', 'duel-b'].forEach(function (id) {
-        var el = $('#' + id);
-        if (el) el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runDuel(); } });
-      });
-    }).catch(function () {});
+    }
   }
 
   function initNextFilter() {
@@ -699,12 +745,351 @@
     });
   }
 
+  /* ---------- 왕좌 예측단 (localStorage · ?pred= 공유 · 다음 주 자동 채점) ---------- */
+  var PRED_KEY = 'gr.pred.v1';
+  var PRED_SLOTS = 3;
+  var PRED_NEXT_WEEK = CFG.nextWeek || '';
+  var pred = {
+    picks: [{ key: '', pick: '' }, { key: '', pick: '' }, { key: '', pick: '' }],
+    shared: null
+  };
+
+  function readPreds() {
+    try {
+      var raw = window.localStorage.getItem(PRED_KEY);
+      var o = raw ? JSON.parse(raw) : {};
+      return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function writePreds(o) {
+    try { window.localStorage.setItem(PRED_KEY, JSON.stringify(o)); return true; }
+    catch (e) { return false; }
+  }
+  function pickWord(p) { return p === 'change' ? '바뀐다' : (p === 'hold' ? '지킨다' : '—'); }
+  function setPredMsg(text, isError) {
+    var el = $('#pred-msg');
+    if (el) { el.textContent = text || ''; el.style.color = isError ? 'var(--accent)' : ''; }
+  }
+  function wellFormed(picks) {
+    if (!picks || picks.length !== PRED_SLOTS) return false;
+    var seen = {};
+    for (var i = 0; i < picks.length; i++) {
+      if (!picks[i] || !picks[i].key || !picks[i].pick) return false;
+      if (seen[picks[i].key]) return false;
+      seen[picks[i].key] = true;
+    }
+    return true;
+  }
+  function validPicks(picks) {
+    if (!wellFormed(picks) || !INDEX) return false;
+    for (var i = 0; i < picks.length; i++) { if (!INDEX.byKey[picks[i].key]) return false; }
+    return true;
+  }
+  function predShareUrl(week, picks) {
+    var s = week + ':' + picks.map(function (p) { return p.key + '=' + p.pick; }).join(',');
+    return SITE + '/predict/?pred=' + encodeURIComponent(s);
+  }
+
+  function predMetaHtml(c) {
+    if (!c) return '';
+    return '<strong>' + esc(c.leader || '-') + '</strong> ' + c.reign + '주째' + (c.open_start ? '+' : '') +
+      ' · 방어율 ' + fmtPct(c.defense, 0) + ' · 격차 ' + fmtGap(c.gap) +
+      ' · <span class="sig sig-' + c.level + '">' + esc(c.label) + '</span> 흔들림 ' + Math.round(c.pressure) + '/100' +
+      (c.changed ? ' · <span class="accent">이번 주 교체</span>' : '');
+  }
+  function syncPredSlot(i) {
+    var sel = $('#pred-cat-' + i);
+    var meta = $('#pred-meta-' + i);
+    if (meta) {
+      if (sel && sel.value) meta.innerHTML = predMetaHtml(INDEX && INDEX.byKey[sel.value]);
+      else meta.textContent = '분야를 고르면 현재 1위·임기·격차·흔들림 점수가 표시됩니다.';
+    }
+    $$('.pred-choice[data-slot="' + i + '"]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-pick') === pred.picks[i].pick ? 'true' : 'false');
+    });
+  }
+  function syncAllPredSlots() {
+    for (var i = 0; i < PRED_SLOTS; i++) {
+      var sel = $('#pred-cat-' + i);
+      if (sel) { pred.picks[i].key = sel.value; }
+      syncPredSlot(i);
+    }
+  }
+  function setPredSlotKey(i, key) {
+    var sel = $('#pred-cat-' + i);
+    if (!sel) return;
+    for (var j = 0; j < PRED_SLOTS; j++) {
+      if (j !== i && pred.picks[j].key === key && key) {
+        pred.picks[j].key = '';
+        var other = $('#pred-cat-' + j);
+        if (other) other.value = '';
+        syncPredSlot(j);
+      }
+    }
+    sel.value = key || '';
+    pred.picks[i].key = sel.value;
+    syncPredSlot(i);
+  }
+  function fillSlotFromQuick(key) {
+    if (!key || !INDEX || !INDEX.byKey[key]) return;
+    var target = -1;
+    for (var i = 0; i < PRED_SLOTS; i++) { if (!pred.picks[i].key) { target = i; break; } }
+    if (target === -1) { setPredMsg('3곳이 이미 채워졌습니다. 바꾸려면 칸에서 분야를 바꿔 주세요.', true); return; }
+    setPredSlotKey(target, key);
+    setPredMsg(INDEX.byKey[key].name + '을(를) 예측 ' + (target + 1) + '번 칸에 넣었습니다. ‘바뀐다 / 지킨다’를 골라 주세요.');
+  }
+  function currentSlotPicks() {
+    var out = [];
+    for (var i = 0; i < PRED_SLOTS; i++) {
+      var sel = $('#pred-cat-' + i);
+      out.push({ key: sel ? sel.value : pred.picks[i].key, pick: pred.picks[i].pick });
+    }
+    return out;
+  }
+  function savePred() {
+    if (!INDEX) { setPredMsg('분야 목록을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.', true); return; }
+    var picks = currentSlotPicks();
+    if (!validPicks(picks)) {
+      setPredMsg('3곳 모두 서로 다른 분야를 고르고, 각 칸에서 ‘바뀐다’ 또는 ‘지킨다’를 골라 주세요.', true);
+      return;
+    }
+    var all = readPreds();
+    all[WEEK_START] = picks.map(function (p) { return { key: p.key, pick: p.pick }; });
+    if (!writePreds(all)) {
+      setPredMsg('브라우저 저장소(localStorage)에 저장하지 못했습니다. 시크릿 모드에서는 창을 닫으면 기록이 사라집니다.', true);
+      return;
+    }
+    setPredMsg('이번 주(' + WEEK_START + ') 예측을 저장했습니다. 다음 주(' + (PRED_NEXT_WEEK || '다음 회차') +
+      ') 데이터가 갱신되면 자동으로 채점됩니다.');
+    renderPredHistory();
+  }
+  function shareCurrentPred() {
+    var saved = readPreds()[WEEK_START];
+    var slots = currentSlotPicks();
+    var picks = validPicks(slots) ? slots : (wellFormed(saved) ? saved : null);
+    if (!picks) { setPredMsg('공유할 예측이 없습니다. 먼저 3곳을 고르고 ‘바뀐다 / 지킨다’를 선택해 주세요.', true); return; }
+    var url = predShareUrl(WEEK_START, picks);
+    copyText(url).then(function (ok) {
+      setPredMsg(ok ? '공유 링크를 복사했습니다: ' + url : '공유 링크: ' + url, !ok);
+    });
+  }
+  function topHot(n) {
+    if (!INDEX) return [];
+    return INDEX.categories.filter(function (c) { return c.level === 'hot'; })
+      .sort(function (a, b) {
+        return (b.pressure - a.pressure) ||
+          ((a.gap == null ? 999 : a.gap) - (b.gap == null ? 999 : b.gap)) ||
+          a.name.localeCompare(b.name);
+      }).slice(0, n);
+  }
+  function modelFill() {
+    if (!INDEX) { setPredMsg('분야 목록을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.', true); return; }
+    var tops = topHot(PRED_SLOTS);
+    if (!tops.length) { setPredMsg('교체 임박 등급 분야가 없습니다.', true); return; }
+    for (var i = 0; i < PRED_SLOTS; i++) {
+      var c = tops[i];
+      if (c) { setPredSlotKey(i, c.key); pred.picks[i].pick = 'change'; syncPredSlot(i); }
+    }
+    setPredMsg('모델 추천 — 흔들림 점수 상위 ' + tops.length + '곳을 채우고 ‘바뀐다’에 표를 놓았습니다. 그대로 저장하거나 바꿔도 됩니다.');
+  }
+
+  /* 채점: 예측한 주의 ‘다음 회차’가 스냅샷에 있으면 실제 교체 여부(changes)와 비교 */
+  function gradePick(week, p) {
+    var c = INDEX && INDEX.byKey[p.key];
+    if (!c || !p || !p.pick) return { status: 'missing' };
+    var wk = c.weeks || [];
+    var idx = wk.indexOf(week);
+    if (idx < 0) return { status: 'missing' };
+    if (idx + 1 >= wk.length) return { status: 'pending' };
+    var actual = (c.changes || [])[idx + 1] === 1;
+    return { status: 'graded', actual: actual, correct: (p.pick === 'change') === actual, to: wk[idx + 1] };
+  }
+  function modelRowFor(week) {
+    var rows = (INDEX && INDEX.model_history) || [];
+    for (var i = 0; i < rows.length; i++) { if (rows[i].from === week) return rows[i]; }
+    return null;
+  }
+  function pickRowHtml(week, p) {
+    var c = INDEX && INDEX.byKey[p.key];
+    var g = gradePick(week, p);
+    var name = c
+      ? '<a href="' + esc(c.url) + '">' + esc(c.name) + '</a> <a class="genrank-link" href="' + esc(c.genrank) + '" target="_blank" rel="noopener">↗ GenRank</a>'
+      : '<span>' + esc(p.key) + (g.status === 'missing' ? ' (스냅샷에 없는 분야)' : '') + '</span>';
+    var result;
+    if (g.status === 'pending') {
+      result = '<span class="ph-pick-result pending">채점 대기 — 다음 주(' + esc(PRED_NEXT_WEEK || '다음 회차') + ') 갱신 시</span>';
+    } else if (g.status === 'graded') {
+      result = '<span class="ph-pick-result ' + (g.correct ? 'hit' : 'miss') + '">' +
+        (g.correct ? '적중' : '빗나감') + ' — 실제 ' + (g.actual ? '교체' : '방어') + ' (' + esc(g.to) + ' 주)</span>';
+    } else {
+      result = '<span class="ph-pick-result miss">채점 불가 — 기록 없음</span>';
+    }
+    return '<li><span class="ph-pick-name">' + name + '</span>' +
+      '<span class="ph-pick-call">내 예측 <strong>' + pickWord(p.pick) + '</strong></span>' + result + '</li>';
+  }
+  function weekCardHtml(week, picks) {
+    var graded = [], pending = 0;
+    picks.forEach(function (p) {
+      var g = gradePick(week, p);
+      if (g.status === 'graded') graded.push(g);
+      if (g.status === 'pending') pending++;
+    });
+    var correct = graded.filter(function (g) { return g.correct; }).length;
+    var score = graded.length
+      ? '<span class="ph-score"><strong>' + correct + ' / ' + graded.length + '</strong> 적중' + (pending ? ' · ' + pending + '곳 채점 대기' : '') + '</span>'
+      : '<span class="ph-score">' + (pending ? '채점 대기 — 다음 주(' + esc(PRED_NEXT_WEEK || '다음 회차') + ') 데이터 갱신 시 자동 채점' : '채점 대기') + '</span>';
+    var m = modelRowFor(week);
+    var model = m
+      ? '<p class="note">같은 주 모델 성적 — 교체 임박 ' + m.levels.hot.n + '곳 중 ' + m.levels.hot.flips + '곳 실제 교체(' + m.levels.hot.rate + '%) · 전체 교체율 ' + m.rate + '%</p>'
+      : '';
+    var url = predShareUrl(week, picks);
+    return '<article class="ph-week" data-week="' + esc(week) + '">' +
+      '<div class="ph-head"><p class="ph-title">측정 주 ' + esc(week) +
+      (week === WEEK_START ? ' <small>(' + esc(WEEK_LABEL) + ' 주간 · 이번 주)</small>' : '') + '</p>' + score + '</div>' +
+      '<ul class="ph-picks">' + picks.map(function (p) { return pickRowHtml(week, p); }).join('') + '</ul>' + model +
+      '<p class="more"><button type="button" class="btn btn-small" data-pred-share-url="' + esc(url) + '">이 예측 공유 링크 복사</button></p>' +
+      '</article>';
+  }
+  function renderPredHistory() {
+    var box = $('#pred-history-list');
+    if (!box || !INDEX) return;
+    var all = readPreds();
+    var weeks = Object.keys(all).filter(function (w) { return Array.isArray(all[w]) && all[w].length; }).sort().reverse();
+    var totalG = 0, totalC = 0;
+    weeks.forEach(function (w) {
+      all[w].forEach(function (p) {
+        var g = gradePick(w, p);
+        if (g.status === 'graded') { totalG++; if (g.correct) totalC++; }
+      });
+    });
+    var sumEl = $('#pred-record-summary');
+    if (sumEl) {
+      sumEl.textContent = weeks.length
+        ? '(' + weeks.length + '주 저장 · 채점된 ' + totalG + '곳 중 ' + totalC + '곳 적중' + (totalG ? ' · ' + Math.round(totalC / totalG * 100) + '%' : '') + ')'
+        : '';
+    }
+    box.innerHTML = weeks.map(function (w) { return weekCardHtml(w, all[w]); }).join('');
+    var empty = $('#pred-history-empty');
+    if (empty) empty.hidden = weeks.length > 0;
+  }
+
+  /* ?pred= 공유 링크 */
+  function parsePredParam(val) {
+    var parts = String(val || '').split(':');
+    if (parts.length !== 2) return null;
+    var week = parts[0].trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return null;
+    var picks = parts[1].split(',').map(function (s) {
+      var t = s.split('=');
+      var pick = t[1] === 'change' ? 'change' : (t[1] === 'hold' ? 'hold' : '');
+      return { key: (t[0] || '').trim(), pick: pick };
+    }).filter(function (p) { return p.key && p.pick; });
+    if (!picks.length || picks.length > PRED_SLOTS) return null;
+    return { week: week, picks: picks };
+  }
+  function renderSharedPred() {
+    var el = $('#pred-shared');
+    if (!el) return;
+    var sp = pred.shared;
+    if (!sp) { el.hidden = true; el.innerHTML = ''; return; }
+    if (!INDEX) { el.hidden = false; el.innerHTML = '<p><strong>공유받은 예측</strong> — 분야 목록을 불러오는 중…</p>'; return; }
+    var saved = readPreds()[sp.week];
+    var already = false;
+    if (saved && saved.length === sp.picks.length) {
+      already = sp.picks.every(function (p, i) { return saved[i] && saved[i].key === p.key && saved[i].pick === p.pick; });
+    }
+    el.hidden = false;
+    el.innerHTML = '<h4>공유받은 예측 — 측정 주 ' + esc(sp.week) + ' (' + sp.picks.length + '곳)</h4>' +
+      '<ul>' + sp.picks.map(function (p) { return pickRowHtml(sp.week, p); }).join('') + '</ul>' +
+      '<p class="note">' + (sp.week === WEEK_START
+        ? '이번 주 예측입니다. 다음 주(' + esc(PRED_NEXT_WEEK || '다음 회차') + ') 데이터가 갱신되면 자동으로 채점됩니다.'
+        : '지난주 예측입니다 — 위 결과는 실제 다음 주 회차와 비교한 채점입니다.') + '</p>' +
+      '<button type="button" class="btn btn-solid" id="pred-save-shared"' + (already ? ' disabled' : '') + '>' +
+      (already ? '이미 내 기록에 저장됨' : '이 예측을 내 기록에 저장') + '</button>' +
+      (sp.week === WEEK_START ? ' <button type="button" class="btn" id="pred-copy-shared">이 예측으로 내 칸 채우기</button>' : '') +
+      ' <button type="button" class="btn" data-pred-share-url="' + esc(predShareUrl(sp.week, sp.picks)) + '">공유 링크 복사</button>';
+  }
+  function saveSharedPred() {
+    var sp = pred.shared;
+    if (!sp) return;
+    var all = readPreds();
+    all[sp.week] = sp.picks.map(function (p) { return { key: p.key, pick: p.pick }; });
+    if (!writePreds(all)) { setPredMsg('브라우저 저장소(localStorage)에 저장하지 못했습니다.', true); return; }
+    setPredMsg('공유받은 예측(' + sp.week + ')을 내 기록에 저장했습니다.');
+    renderPredHistory();
+    renderSharedPred();
+  }
+  function copySharedToSlots() {
+    var sp = pred.shared;
+    if (!sp || !INDEX) return;
+    for (var i = 0; i < PRED_SLOTS; i++) {
+      var p = sp.picks[i];
+      if (!p) continue;
+      setPredSlotKey(i, p.key);
+      pred.picks[i].pick = p.pick;
+      syncPredSlot(i);
+    }
+    setPredMsg('공유받은 예측을 위 칸에 채웠습니다. 그대로 저장하거나 바꿔도 됩니다.');
+    var board = $('#predict-board');
+    if (board && board.scrollIntoView) board.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function bindPredictEvents() {
+    $$('.pred-cat').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        setPredSlotKey(parseInt(sel.getAttribute('data-slot'), 10), sel.value);
+      });
+    });
+    $$('.pred-choice').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = parseInt(b.getAttribute('data-slot'), 10);
+        var pick = b.getAttribute('data-pick');
+        pred.picks[i].pick = (pred.picks[i].pick === pick) ? '' : pick;
+        syncPredSlot(i);
+      });
+    });
+    $$('[data-pred-quick]').forEach(function (b) {
+      b.addEventListener('click', function () { fillSlotFromQuick(b.getAttribute('data-pred-quick')); });
+    });
+    var save = $('#pred-save'); if (save) save.addEventListener('click', savePred);
+    var fill = $('#pred-model-fill'); if (fill) fill.addEventListener('click', modelFill);
+    var share = $('#pred-share'); if (share) share.addEventListener('click', shareCurrentPred);
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var t = e.target.closest('[data-pred-share-url],#pred-save-shared,#pred-copy-shared');
+      if (!t) return;
+      if (t.id === 'pred-save-shared') { saveSharedPred(); return; }
+      if (t.id === 'pred-copy-shared') { copySharedToSlots(); return; }
+      var url = t.getAttribute('data-pred-share-url');
+      if (url) copyText(url).then(function (ok) { setPredMsg(ok ? '공유 링크를 복사했습니다: ' + url : '공유 링크: ' + url, !ok); });
+    });
+  }
+
+  function initPredict() {
+    if (!$('#predict-board')) return;
+    var raw = new URLSearchParams(window.location.search).get('pred');
+    if (raw) pred.shared = parsePredParam(raw);
+    bindPredictEvents();
+    for (var i = 0; i < PRED_SLOTS; i++) { pred.picks[i].key = ''; pred.picks[i].pick = ''; syncPredSlot(i); }
+    if (pred.shared) renderSharedPred();
+    loadIndex().then(function () {
+      syncAllPredSlots();
+      renderSharedPred();
+      renderPredHistory();
+    }).catch(function () { /* showIndexError 처리 */ });
+  }
+
   function boot() {
     parseParams();
     initWatchPanel();
     initDuel();
     initNextFilter();
     initShareCurrent();
+    initPredict();
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-watch-retry]')) { e.preventDefault(); retryIndex(); }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

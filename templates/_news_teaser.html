@@ -1,0 +1,21 @@
+{# 「이번 주 왕좌 뉴스」 홈 노출 — 스냅샷에서 자동 계산한 사실 3개 (genrank/newsroom.py). #}
+<section class="block news-teaser" id="news" aria-labelledby="news-title">
+  <div class="news-teaser-head">
+    <div>
+      <p class="kicker">왕좌 뉴스룸 · 이번 주 사실 {{ newsroom.count }}가지</p>
+      <h2 id="news-title">이번 주 왕좌 뉴스 <span class="h2-sub">스냅샷에서 자동 계산</span></h2>
+    </div>
+    <p class="more"><a href="{{ site.url }}/news/">전체 {{ newsroom.count }}가지 사실 보기 →</a></p>
+  </div>
+  <div class="news-grid">
+  {% for f in news_home %}
+    <a class="news-card" href="{{ site.url }}/news/#{{ f.id }}">
+      <span class="nc-kicker">{{ f.kicker }}</span>
+      <span class="nc-stat">{{ f.stat }}</span>
+      <span class="nc-head">{{ f.headline }}</span>
+      <span class="nc-more">계산 근거 보기 →</span>
+    </a>
+  {% endfor %}
+  </div>
+  <p class="note">모든 숫자는 GenRank.com 주간 스냅샷({{ digest.week_start }} 주 · {{ digest.with_current }}개 분야)에서 빌드가 계산한 사실이다 — 추정·전망 없음. 출처: GenRank.com</p>
+</section>

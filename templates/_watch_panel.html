@@ -14,6 +14,20 @@
     <button type="button" id="watch-search-btn" class="btn btn-solid">분야 찾기</button>
   </div>
   <p class="note" id="watch-search-note">분야 이름이나 1위 브랜드 이름으로 검색됩니다(예: <code>해변</code>, <code>강릉 경포대해수욕장</code>). 결과에서 <strong>★ 관심 분야 저장</strong>을 누르면 감시 목록에 쌓입니다.</p>
+  <div class="watch-error-box">
+    <p class="note watch-error" id="watch-error" role="alert" hidden></p>
+  </div>
+  <div class="watch-fallback" id="watch-fallback" hidden>
+    <p class="empty-title">목록을 불러오지 못해도 정적 페이지에서 바로 찾을 수 있습니다</p>
+    <p class="note">검색·저장 기능 대신, 아래 정적 페이지는 JavaScript 없이도 그대로 열립니다.</p>
+    <ul class="fallback-links">
+      <li><a href="{{ site.url }}/categories/">분야 전체 목록 — 561개 분야</a></li>
+      <li><a href="{{ site.url }}/news/">이번 주 왕좌 뉴스</a> · <a href="{{ site.url }}/next/">다음 주 흔들리는 왕좌</a> · <a href="{{ site.url }}/predict/">왕좌 예측단</a></li>
+      {% for fc in fallback_cats %}
+      <li><a href="{{ site.url }}/c/{{ fc.key }}/">{{ fc.name }}</a> <a class="genrank-link" href="{{ gr_cat_url(fc.key) }}" target="_blank" rel="noopener">↗ GenRank</a></li>
+      {% endfor %}
+    </ul>
+  </div>
   <ul class="watch-results" id="watch-results" aria-live="polite"></ul>
   <div class="watch-presets" id="watch-presets" aria-label="빠른 추가">
     <span class="presets-label">빠른 추가</span>
@@ -52,6 +66,5 @@
     <button type="button" class="btn" id="watch-json">감시 목록 JSON</button>
   </div>
   <p class="note watch-msg" id="watch-msg" role="status" aria-live="polite"></p>
-  <p class="note" id="watch-error" role="alert" hidden></p>
   <noscript><p class="empty">감시 목록 검색·저장·.ics 알림은 브라우저 JavaScript가 켜져 있을 때 동작합니다. 561개 분야 목록은 <a href="{{ site.url }}/categories/">분야 전체</a>에서 볼 수 있습니다.</p></noscript>
 </section>

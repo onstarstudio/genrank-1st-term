@@ -142,6 +142,47 @@ def backtest(categories) -> dict:
     }
 
 
+def backtest_by_transition(categories) -> list[dict]:
+    """전이 구간(주 t → 주 t+1)별 등급별 실제 교체율.
+
+    「왕좌 예측단」의 ‘지난주 모델 적중률’과 자동 채점 근거로 쓴다.
+    반환: [{from, to, n, flips, rate, levels: {hot|warn|calm: {n, flips, rate}}}] (오래된 순).
+    """
+    from collections import defaultdict
+    agg: dict[tuple[str, str], dict] = defaultdict(
+        lambda: {"n": 0, "flips": 0, "levels": {k: {"n": 0, "flips": 0} for k, _ in LEVELS}}
+    )
+    for c in categories:
+        tl = getattr(c, "timeline", None) or []
+        for i in range(len(tl) - 1):
+            st = _state_at(tl, i)
+            if st is None or tl[i + 1].leader_id is None:
+                continue
+            lvl = level_for(pressure(st["gap"], st["defense"], st["reign"]))
+            outcome = 1 if tl[i + 1].leader_id != tl[i].leader_id else 0
+            a = agg[(tl[i].week_start, tl[i + 1].week_start)]
+            a["n"] += 1
+            a["flips"] += outcome
+            a["levels"][lvl]["n"] += 1
+            a["levels"][lvl]["flips"] += outcome
+    rows: list[dict] = []
+    for frm, to in sorted(agg):
+        a = agg[(frm, to)]
+        levels = {}
+        for k, _ in LEVELS:
+            x = a["levels"][k]
+            levels[k] = {
+                "n": x["n"], "flips": x["flips"],
+                "rate": round(x["flips"] / x["n"] * 100.0, 1) if x["n"] else None,
+            }
+        rows.append({
+            "from": frm, "to": to, "n": a["n"], "flips": a["flips"],
+            "rate": round(a["flips"] / a["n"] * 100.0, 1) if a["n"] else None,
+            "levels": levels,
+        })
+    return rows
+
+
 def signal_for(cat, model: dict | None = None) -> SignalInfo:
     """현재 시점의 한 분야 신호."""
     score = pressure(cat.gap_pct, cat.defense_rate, cat.reign_weeks) if cat.has_current else 0.0

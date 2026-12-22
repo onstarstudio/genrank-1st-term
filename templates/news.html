@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">왕좌 뉴스룸 · {{ newsroom.week }} 주 (GenRank {{ latest_week|week_label }}) · 스냅샷 자동 계산</p>
+  <h1 class="display">이번 주 <em class="accent">왕좌 뉴스</em> — 숫자로 확인된 사실 {{ newsroom.count }}가지</h1>
+  <p class="dek">GenRank.com 주간 스냅샷(한국어 지수 {{ digest.with_current }}개 분야 · 비교 가능 {{ digest.comparable_weeks|length }}주)만으로 빌드가 계산한 사실이다. 손으로 쓴 추정·전망은 없다 — 모든 숫자는 같은 스냅샷에서 다시 계산할 수 있다.</p>
+  <dl class="figures">
+    <div><dt>왕좌 교체</dt><dd class="num accent">{{ digest.changed|length }}<small>곳</small></dd></div>
+    <div><dt>왕좌 방어율</dt><dd class="num">{{ digest.defense_rate|pct }}</dd></div>
+    <div><dt>평균 임기</dt><dd class="num">{{ '%.1f'|format(digest.avg_reign or 0) }}<small>주</small></dd></div>
+    <div><dt>비교 가능</dt><dd class="num">{{ digest.comparable_weeks|length }}<small>주</small></dd></div>
+  </dl>
+  <p class="note">측정 주 {{ digest.week_start }} (일요일 00:00 KST 시작) · 방법론 v{{ digest.methodology_version or snapshot.methodology_version or '-' }} · 측정 완료 {{ digest.completed_at|kst_time }} · 순위 있는 분야 {{ digest.with_current }}곳 · 출처: GenRank.com</p>
+  <p class="hero-links">
+    <a class="hero-gr" href="{{ genrank_home }}" target="_blank" rel="noopener">GenRank.com 한국어 지수 원문 ↗</a>
+    <a href="{{ site.url }}/next/">다음 주 흔들리는 왕좌 판정 →</a>
+    <a href="{{ site.url }}/predict/">왕좌 예측단 — 3곳 맞혀 보기 →</a>
+  </p>
+</section>
+
+<nav class="news-toc" aria-label="이번 주 왕좌 뉴스 목차">
+  <ol>
+  {% for f in newsroom.facts %}
+    <li><a href="#{{ f.id }}"><span class="n">{{ loop.index }}</span>{{ f.kicker }}</a></li>
+  {% endfor %}
+  </ol>
+</nav>
+
+{% for f in newsroom.facts %}
+<article class="block news-fact" id="{{ f.id }}">
+  <p class="kicker">사실 {{ loop.index }} / {{ newsroom.count }} · {{ f.kicker }}</p>
+  <div class="news-fact-head">
+    <p class="news-stat"><strong>{{ f.stat }}</strong>{% if f.stat_unit %}<small>{{ f.stat_unit }}</small>{% endif %}{% if f.stat_note %}<span>{{ f.stat_note }}</span>{% endif %}</p>
+    <div class="news-fact-body">
+      <h2>{{ f.headline }}</h2>
+      <p class="dek dek-small">{{ f.dek }}</p>
+    </div>
+  </div>
+  {% if f.rows %}
+  <div class="news-rows-wrap">
+  <table class="rank-table news-rows">
+    <thead><tr><th>분야</th><th>내용</th><th class="rt">{{ f.value_head or '값' }}</th></tr></thead>
+    <tbody>
+    {% for r in f.rows %}
+      <tr>
+        <td class="nr-name">
+          {% if r.level %}<span class="sig sig-{{ r.level }}">{{ r.name }}</span>
+          {% elif r.key %}<a class="cat" href="{{ site.url }}/c/{{ r.key }}/">{{ r.name }}</a> <a class="genrank-link" href="{{ gr_cat_url(r.key) }}" target="_blank" rel="noopener" aria-label="{{ r.name }} GenRank.com 원문">↗ GenRank</a>
+          {% else %}{{ r.name }}{% endif %}
+        </td>
+        <td class="nr-line">{{ r.line }}{% if r.leader %} — <a class="brand-ext" href="{{ gr_entity_url(r.leader_slug) }}" target="_blank" rel="noopener">{{ r.leader }} <small aria-hidden="true">↗</small></a>{% endif %}</td>
+        <td class="rt nr-val"><strong>{{ r.value }}</strong>{% if r.note %}<br><small>{{ r.note }}</small>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <p class="note news-calc"><strong>계산</strong> · {{ f.calc }}</p>
+</article>
+{% endfor %}
+
+<section class="block cta">
+  <h2>이 숫자들을 직접 확인하기</h2>
+  <p><a class="cta-link" href="{{ site.url }}/next/">다음 주 흔들리는 왕좌 판정</a> · <a href="{{ site.url }}/predict/">왕좌 예측단</a> · <a href="{{ site.url }}/hall-of-fame/">명예의 전당</a> · <a href="{{ site.url }}/close-races/">박빙의 왕좌</a> · <a href="{{ site.url }}/categories/">561개 분야 전체</a> · <a href="{{ site.url }}/about/">계산법과 출처</a></p>
+  <p class="note">이 페이지의 모든 수치는 <code>scripts/build_site.py</code> 가 스냅샷에서 자동으로 계산한다(<code>genrank/newsroom.py</code>). 매주 월요일 새 회차가 나오면 같은 규칙으로 다시 계산된다. 출처: GenRank.com — AI 추천 순위는 실제 판매량·품질 순위가 아닙니다.</p>
+</section>
+{% endblock %}

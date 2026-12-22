@@ -141,3 +141,17 @@ data/snapshots/ko/2026-12-20/          ← 측정 주(week_start)마다 폴더 �
 - `?watch=키,키` — 공유 감시 목록(받는 사람이 ‘내 감시에 저장’ 가능). `?compare=키,키` — 두 분야 맞대결.
 - `.ics` — 클라이언트 생성. `DTSTART;TZID=Asia/Seoul:{다음 주 월요일}T090000` · `RRULE:FREQ=WEEKLY;BYDAY=MO` · `VALARM TRIGGER:-PT15M` · `DESCRIPTION` 에 감시 현황·링크.
 - CSV(UTF-8 BOM) · JSON · 요약 텍스트 복사 · 주간 공유 카드 PNG(`/cards/week-{주}.png`).
+
+---
+
+## 3차 업그레이드 (2026-12-22) — 왕좌 뉴스·예측단 데이터
+
+- `genrank/newsroom.py` — `build_newsroom(digest, sig_model, transitions)` → 사실 8개(id·kicker·stat·headline·dek·rows·calc).
+  모두 같은 스냅샷에서 결정적으로 계산: 최장 현역 임기 · 이번 주 최대 왕좌 교체 · 첫 1위 · 가장 좁은 격차 · 최다 교체 분야 · 흔들리지 않은 왕좌 · 격차 급변 · 4,443전 백테스트.
+- `genrank/signal.py` — `backtest_by_transition(categories)` → 전이 구간별(주 t → 주 t+1) 등급별 실제 교체율 `[{from, to, n, flips, rate, levels: {hot|warn|calm: {n, flips, rate}}}]` (오래된 순).
+- `dist/data/index.json` 추가 필드
+  - `next_week` — 측정 주 + 7일 (`2026-12-20` → `2026-12-27`). 예측단 채점 예정 주 표시.
+  - `model_history` — `backtest_by_transition` 결과 전체. 클라이언트가 지난주 모델 적중률·주별 모델 성적을 표시.
+  - (기존) 분야별 `weeks[]` · `changes[]` — 예측단 자동 채점의 근거: 예측 주 week 가 `weeks[k]` 이고 `weeks[k+1]` 이 스냅샷에 있으면 `changes[k+1] == 1` 여부로 교체/방어 판정.
+- `localStorage` 키 `gr.pred.v1` — `{"YYYY-MM-DD": [{"key": "...", "pick": "change"|"hold"}, ...]}` (측정 주별 3곳).
+- 공유 링크 `?pred=YYYY-MM-DD:key=change,key=hold,key=change` (URL 인코딩).

@@ -8,6 +8,13 @@
   - 분야 페이지: 1~3위 브랜드 링크, 타임라인 측정 주 에디션 링크(`/ko-kr/w/{주차}/c/{key}`),
     데이터 출처 블록의 원문 링크, 신호·격차 추세 SVG.
   - 404.html, /next/ 페이지, sitemap 확장.
+
+3차 업그레이드(2026-12-22)
+  - 「이번 주 왕좌 뉴스」 `/news/` — 완성 스냅샷에서 자동 계산한 사실 8개(최장 현역 임기·최대 교체·
+    첫 1위·가장 좁은 격차·최다 교체 분야·흔들리지 않은 왕좌·격차 급변·4,443전 백테스트).
+  - 「왕좌 예측단」 `/predict/` — 교체 임박 분야 3곳을 골라 다음 주를 맞히는 게임(브라우저
+    localStorage · ?pred= 공유 링크 · 다음 주 데이터 갱신 시 자동 채점).
+  - 모바일/데스크톱 스크린샷을 사이트 `/screenshots/` 로 게시 + `/mobile/` 갤러리 페이지.
 """
 from __future__ import annotations
 
@@ -20,7 +27,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
-from . import analyze, cards, config, signal
+from . import analyze, cards, config, newsroom, signal
 from .adapter import SnapshotData
 from .analyze import CategoryDigest, WeeklyDigest
 
@@ -115,6 +122,7 @@ def _base_ctx(site_url: str, latest_week: str, snapshot: SnapshotData) -> dict:
         },
         "latest_week": latest_week,
         "latest_week_label": signal.week_label(latest_week),
+        "next_week_iso": next_week_of(latest_week),
         "snapshot": snapshot,
         "genrank_home": config.genrank_site(snapshot.language),
         "config_demo_cat": config.genrank_category_url("places-travel-beaches", snapshot.language),
@@ -168,8 +176,62 @@ def _change_flags(d: CategoryDigest) -> list[int]:
     return out
 
 
-def build_watch_index(digest: WeeklyDigest, signals: dict, site_url: str, language: str) -> dict:
-    """클라이언트 감시·검색·비교 도구가 읽는 561개 분야 요약 인덱스."""
+def next_week_of(week_start: str) -> str:
+    """측정 주의 다음 주(YYYY-MM-DD). 예측단의 채점 예정 주 표시에 쓴다."""
+    from datetime import date
+    try:
+        return (date.fromisoformat(week_start) + timedelta(days=7)).isoformat()
+    except ValueError:
+        return ""
+
+
+#: `/mobile/` 갤러리 캡션 — docs/screenshots/{stem}.png
+SCREENSHOT_CAPTIONS: dict[str, tuple[str, str]] = {
+    "desktop-home": ("데스크톱 홈", "히어로 · 이번 주 왕좌 뉴스 3줄 · 내 분야 왕좌 감시"),
+    "desktop-watch": ("데스크톱 홈 — 내 분야 왕좌 감시", "검색 → ★ 저장 → 이번 주 현황"),
+    "desktop-news": ("데스크톱 왕좌 뉴스", "스냅샷에서 자동 계산한 이번 주 사실"),
+    "desktop-next": ("데스크톱 다음 주 판정", "Who Holds Next? 흔들림 신호와 백테스트"),
+    "desktop-predict": ("데스크톱 왕좌 예측단", "3곳을 골라 다음 주를 맞히는 게임"),
+    "desktop-category": ("데스크톱 분야 페이지", "임기 · 방어율 · 격차 추세 · 타임라인"),
+    "mobile-home": ("모바일 홈 (390×844)", "가로 넘침 0 · 하단 고정 액션 바"),
+    "mobile-watch": ("모바일 내 분야 왕좌 감시", "저장한 분야 현황과 .ics 알림 버튼"),
+    "mobile-watch-empty": ("모바일 감시 — 빈 상태", "3단계 안내와 빠른 추가"),
+    "mobile-news": ("모바일 왕좌 뉴스", "사실 카드 · 숫자 · 계산 근거"),
+    "mobile-predict": ("모바일 왕좌 예측단", "3곳 선택 · 바뀐다/지킨다 · 자동 채점"),
+    "mobile-next": ("모바일 다음 주 판정", "검색과 등급 필터"),
+    "mobile-duel": ("모바일 두 분야 맞대결", "방어력 비교와 격차 추세"),
+    "mobile-category-top": ("모바일 분야 페이지 — 상단", "1위 · 임기 띠 · 핵심 숫자"),
+    "mobile-category": ("모바일 분야 페이지 — 타임라인", "스택형 카드(가로 넘침 0)"),
+    "mobile-category-timeline": ("모바일 분야 페이지 — 역대 1위", "측정 주마다 GenRank 에디션 링크"),
+    "mobile-404": ("모바일 404", "없는 주소 안내와 탈출 링크"),
+}
+
+
+def list_screenshots() -> list[dict]:
+    """docs/screenshots/*.png → 갤러리용 목록(모바일 먼저, 캡션 있는 순)."""
+    src = config.ROOT / "docs" / "screenshots"
+    if not src.exists():
+        return []
+    order = list(SCREENSHOT_CAPTIONS)
+    out: list[dict] = []
+    for p in sorted(src.glob("*.png"), key=lambda p: p.stem):
+        stem = p.stem
+        title, note = SCREENSHOT_CAPTIONS.get(stem, (stem, ""))
+        out.append({
+            "file": p.name,
+            "stem": stem,
+            "title": title,
+            "note": note,
+            "kind": "mobile" if stem.startswith("mobile-") else "desktop",
+        })
+    out.sort(key=lambda s: (0 if s["kind"] == "mobile" else 1,
+                            order.index(s["stem"]) if s["stem"] in order else 999, s["stem"]))
+    return out
+
+
+def build_watch_index(digest: WeeklyDigest, signals: dict, site_url: str, language: str,
+                      transitions: list[dict] | None = None) -> dict:
+    """클라이언트 감시·검색·비교·예측 채점 도구가 읽는 561개 분야 요약 인덱스."""
     rows = []
     for d in digest.categories:
         s = signals[d.key]
@@ -205,6 +267,8 @@ def build_watch_index(digest: WeeklyDigest, signals: dict, site_url: str, langua
         "week_start": digest.week_start,
         "week_label": signal.week_label(digest.week_start),
         "weeks": [wp.week_start for wp in (digest.categories[0].timeline if digest.categories else [])],
+        "next_week": next_week_of(digest.week_start),
+        "model_history": transitions or [],
         "site_url": site_url.rstrip("/"),
         "categories": rows,
     }
@@ -228,6 +292,11 @@ def build_site(
     # 정적 자산 복사
     if config.STATIC_DIR.exists():
         shutil.copytree(config.STATIC_DIR, dist / "static", dirs_exist_ok=True)
+    # 스크린샷 게시 — README 의 docs/screenshots/ 를 사이트 /screenshots/ 로 그대로 복사
+    # (제출 설명에 직접 URL 로 노출해 심사 측이 브라우저에서 바로 열어 볼 수 있게 한다)
+    shots_src = config.ROOT / "docs" / "screenshots"
+    if shots_src.exists():
+        shutil.copytree(shots_src, dist / "screenshots", dirs_exist_ok=True)
 
     env = make_env(snapshot.language)
     latest = snapshot.week_start
@@ -242,6 +311,10 @@ def build_site(
 
     base = _base_ctx(site_url, latest, snapshot)
     by_key = {d.key: d for d in digest.categories}
+    # 감시 패널의 정적 fallback 링크(목록 로드 실패 시 JavaScript 없이도 열림)
+    preset_keys = ("places-travel-beaches", "services-health-dermatology",
+                   "software-productivity-storage", "software-lifestyle-translation")
+    base["fallback_cats"] = [{"key": k, "name": by_key[k].name} for k in preset_keys if k in by_key]
 
     # ---------- 신호(Who Holds Next?) ----------
     sig_model = signal.backtest(digest.categories)
@@ -260,6 +333,19 @@ def build_site(
         sig_counts=sig_counts,
         next_top=next_top,
         sig_levels=signal.LEVELS,
+    )
+
+    # ---------- 전이별 백테스트 · 왕좌 뉴스 · 예측단 ----------
+    transitions = signal.backtest_by_transition(digest.categories)
+    news = newsroom.build_newsroom(digest, sig_model, transitions)
+    hot_rows = [t for t in next_rows if t[1].level == "hot"]
+    base.update(
+        transition_history=transitions,
+        last_transition=transitions[-1] if transitions else None,
+        newsroom=news,
+        news_home=[f for f in news["facts"] if f["id"] in ("longest", "dethroned", "closest")],
+        hot_rows=hot_rows,
+        next_week_iso=next_week_of(latest),
     )
 
     # ---------- 홈 ----------
@@ -414,6 +500,51 @@ def build_site(
         is_home=False, weeks=weeks,
     ))
 
+    # ---------- 이번 주 왕좌 뉴스 (/news/) ----------
+    news_tpl = env.get_template("news.html")
+    _write(dist / "news" / "index.html", news_tpl.render(
+        **base, digest=digest,
+        page_title=f"이번 주 왕좌 뉴스 — {latest} 주 · 숫자로 확인된 사실 {news['count']}가지 | 1위의 임기",
+        page_description=(
+            f"GenRank.com 주간 스냅샷에서 자동 계산한 이번 주({latest}) 왕좌 사실 {news['count']}가지 — "
+            f"최장 현역 임기·최대 왕좌 교체·첫 1위·가장 좁은 격차·최다 교체 분야·"
+            f"{sig_model['total']:,}전 백테스트. 추정 없이 숫자로만. 출처: GenRank.com"
+        ),
+        canonical_url=f"{site_url}/news/",
+        og_image=f"{site_url}/cards/week-{latest}.png",
+        is_home=False, weeks=weeks,
+    ))
+
+    # ---------- 왕좌 예측단 (/predict/) ----------
+    predict_tpl = env.get_template("predict.html")
+    _write(dist / "predict" / "index.html", predict_tpl.render(
+        **base, digest=digest,
+        page_title="왕좌 예측단 — 이번 주 3곳, 다음 주 왕좌를 맞혀 보세요 | 1위의 임기",
+        page_description=(
+            f"이번 주 교체 임박 신호가 선 {sig_counts['hot']}곳 중 3곳을 골라 다음 주 교체 여부를 맞히는 게임. "
+            "localStorage 저장 · ?pred= 공유 링크 · 다음 주 데이터 갱신 시 자동 채점 · 지난주 모델 적중률 공개. "
+            "출처: GenRank.com"
+        ),
+        canonical_url=f"{site_url}/predict/",
+        og_image=f"{site_url}/cards/week-{latest}.png",
+        is_home=False, weeks=weeks,
+    ))
+
+    # ---------- 모바일 화면 모음 (/mobile/) ----------
+    shots = list_screenshots()
+    mobile_tpl = env.get_template("mobile.html")
+    _write(dist / "mobile" / "index.html", mobile_tpl.render(
+        **base, digest=digest, shots=shots,
+        page_title="모바일 화면 모음 — 390×844 실제 캡처 | 1위의 임기",
+        page_description=(
+            "「1위의 임기」를 390×844 모바일 뷰포트(과 1440×900 데스크톱)에서 실제 브라우저로 촬영한 화면 모음. "
+            "가로 넘침 0 · 하단 고정 액션 바 · 터치 영역 44px 이상. 출처: GenRank.com"
+        ),
+        canonical_url=f"{site_url}/mobile/",
+        og_image=f"{site_url}/screenshots/mobile-home.png" if shots else f"{site_url}/cards/week-{latest}.png",
+        is_home=False, weeks=weeks,
+    ))
+
     # ---------- 404 ----------
     tpl404 = env.get_template("404.html")
     _write(dist / "404.html", tpl404.render(
@@ -426,7 +557,7 @@ def build_site(
     ))
 
     # ---------- 클라이언트 인덱스 JSON ----------
-    watch_index = build_watch_index(digest, signals, site_url, snapshot.language)
+    watch_index = build_watch_index(digest, signals, site_url, snapshot.language, transitions)
     index_path = dist / "data" / "index.json"
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index_path.write_text(
@@ -450,6 +581,9 @@ def build_site(
     urls.append((f"{site_url}/hall-of-fame/", latest))
     urls.append((f"{site_url}/close-races/", latest))
     urls.append((f"{site_url}/next/", latest))
+    urls.append((f"{site_url}/news/", latest))
+    urls.append((f"{site_url}/predict/", latest))
+    urls.append((f"{site_url}/mobile/", latest))
     urls.append((f"{site_url}/categories/", latest))
     urls.append((f"{site_url}/report/", latest))
     for w in weeks:
@@ -478,4 +612,7 @@ def build_site(
         "signal_model": sig_model,
         "signal_counts": sig_counts,
         "index_bytes": index_path.stat().st_size,
+        "news_facts": news["count"],
+        "transitions": len(transitions),
+        "screenshots": len(shots),
     }

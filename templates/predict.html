@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+{% set lt = last_transition %}
+<section class="lead">
+  <p class="kicker">왕좌 예측단 · The Prediction Club · {{ digest.week_start }} 주 (GenRank {{ latest_week|week_label }})</p>
+  <h1 class="display">이번 주 <em class="accent">3곳</em>, 다음 주 왕좌를 맞혀 보세요</h1>
+  <p class="dek">이번 주 <strong>교체 임박</strong> 신호가 선 {{ sig_counts.hot }}곳 중 3곳을 골라 ‘바뀐다 / 지킨다’에 표를 던지세요. 다음 주({{ next_week_iso }}) 데이터가 갱신되면 이 브라우저에 저장된 예측을 자동으로 채점합니다. 서버 계정 없음 — 기록은 localStorage에만 남습니다.</p>
+  <dl class="figures figures-3">
+    <div><dt>이번 주 교체 임박</dt><dd class="num accent">{{ sig_counts.hot }}<small>곳</small></dd></div>
+    <div><dt>지난주 모델 적중률</dt><dd class="num">{{ lt.levels.hot.rate if lt else '-' }}<small>%</small></dd></div>
+    <div><dt>지난주 실제 교체</dt><dd class="num">{{ lt.flips if lt else '-' }}<small>곳 / {{ lt.n if lt else '-' }}</small></dd></div>
+  </dl>
+  {% if lt %}
+  <p class="note">지난주 모델(교체 임박 등급) — {{ lt.from }} → {{ lt.to }} · {{ lt.levels.hot.n }}곳 중 {{ lt.levels.hot.flips }}곳 실제 교체({{ lt.levels.hot.rate }}%) · 전체 {{ lt.n }}곳 중 {{ lt.flips }}곳({{ lt.rate }}%). 모델은 ‘교체 임박’ 분야에 ‘바뀐다’ 표를 던졌고 그 결과다.</p>
+  {% endif %}
+  <p class="hero-links">
+    <a href="{{ site.url }}/news/">이번 주 왕좌 뉴스 →</a>
+    <a href="{{ site.url }}/next/">교체 임박 {{ sig_counts.hot }}곳 전체 판정 →</a>
+    <a href="{{ site.url }}/about/#predict">예측단 규칙 →</a>
+  </p>
+</section>
+
+<section class="block predict-board" id="predict-board" aria-labelledby="pred-board-title">
+  <h2 id="pred-board-title">이번 주 내 예측 <span class="h2-sub">3곳 · 바뀐다 / 지킨다</span></h2>
+  <div class="pred-slots" id="pred-slots">
+    {% for i in range(3) %}
+    <div class="pred-slot" data-slot="{{ loop.index0 }}">
+      <label class="pred-pick-label" for="pred-cat-{{ loop.index0 }}">예측 {{ loop.index }} · 분야 선택</label>
+      <select id="pred-cat-{{ loop.index0 }}" class="pred-cat" data-slot="{{ loop.index0 }}">
+        <option value="">교체 임박 {{ sig_counts.hot }}곳 중 선택…</option>
+        {% for d, s in hot_rows %}
+        <option value="{{ d.key }}">{{ d.name }} — {{ d.current.leader_name }} (흔들림 {{ '%.0f'|format(s.score) }})</option>
+        {% endfor %}
+      </select>
+      <p class="pred-meta" id="pred-meta-{{ loop.index0 }}" aria-live="polite"></p>
+      <div class="pred-choices" role="group" aria-label="예측 {{ loop.index }} — 바뀐다 또는 지킨다">
+        <button type="button" class="chip pred-choice" data-slot="{{ loop.index0 }}" data-pick="change" aria-pressed="false">바뀐다</button>
+        <button type="button" class="chip pred-choice" data-slot="{{ loop.index0 }}" data-pick="hold" aria-pressed="false">지킨다</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="pred-quick-wrap">
+    <p class="note">빠른 선택 — 흔들림 점수 상위 {{ hot_rows[:8]|length }}곳 (누르면 빈 칸에 들어갑니다)</p>
+    <div class="pred-quick-list" id="pred-quick-list">
+      {% for d, s in hot_rows[:8] %}
+      <button type="button" class="chip pred-quick" data-pred-quick="{{ d.key }}">{{ d.name }} <strong>{{ '%.0f'|format(s.score) }}</strong></button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="pred-actions">
+    <button type="button" class="btn btn-solid" id="pred-save">이번 주 예측 저장</button>
+    <button type="button" class="btn" id="pred-model-fill">모델 추천 3곳 채우기</button>
+    <button type="button" class="btn" id="pred-share">공유 링크 복사</button>
+  </div>
+  <p class="note" id="pred-msg" role="status" aria-live="polite"></p>
+  <p class="note pred-error" id="pred-error" role="alert" hidden></p>
+  <div id="pred-shared" class="watch-shared pred-shared" hidden></div>
+  <noscript><p class="empty">왕좌 예측단 게임은 브라우저 JavaScript가 켜져 있을 때 동작합니다. 교체 임박 분야는 <a href="{{ site.url }}/next/">전체 판정 페이지</a>에서 볼 수 있습니다.</p></noscript>
+</section>
+
+<section class="block" id="pred-history" aria-labelledby="pred-history-title">
+  <h2 id="pred-history-title">내 예측 기록 <span class="h2-sub" id="pred-record-summary"></span></h2>
+  <p class="note">이 브라우저(localStorage <code>gr.pred.v1</code>)에 저장된 예측만 보입니다. 예측한 주의 <strong>다음 주</strong> 회차가 스냅샷에 들어오면 자동으로 채점됩니다 — 지금 스냅샷은 {{ digest.week_start }} 주까지이므로, {{ digest.week_start }} 주 예측은 다음 주({{ next_week_iso }}) 갱신 때 채점됩니다.</p>
+  <div id="pred-history-list"></div>
+  <p class="empty" id="pred-history-empty">아직 저장한 예측이 없습니다. 위에서 3곳을 골라 ‘이번 주 예측 저장’을 누르면 여기에 기록이 남습니다.</p>
+</section>
+
+<section class="block" id="model" aria-labelledby="model-title">
+  <h2 id="model-title">모델의 지난 성적 <span class="h2-sub">교체 임박 등급은 과거에 얼마나 맞았나</span></h2>
+  <p class="note">흔들림 신호 규칙(격차 최대 45 + 방어율 최대 30 + 새 왕 최대 15)을 과거 주간 전이에 그대로 적용한 실측이다. 각 행은 ‘전이 구간 → 교체 임박 등급 분야 수 → 실제로 다음 주에 1위가 바뀐 수’. 예측을 보장하지 않는다.</p>
+  <table class="rank-table pred-model-table">
+    <thead><tr><th>전이 구간</th><th class="rt">교체 임박</th><th class="rt">실제 교체</th><th class="rt">적중률</th><th class="rt">전체 교체율</th></tr></thead>
+    <tbody>
+    {% for t in transition_history|reverse %}
+      <tr{% if loop.first %} class="now"{% endif %}>
+        <td class="wk">{{ t.from }} → {{ t.to }}{% if loop.first %} <small>(지난주)</small>{% endif %}</td>
+        <td class="rt">{{ t.levels.hot.n }}곳</td>
+        <td class="rt">{{ t.levels.hot.flips }}곳</td>
+        <td class="rt"><strong>{{ t.levels.hot.rate }}%</strong></td>
+        <td class="rt">{{ t.rate }}%</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">전체 {{ signal_model.total|num }}건 전이 · 평균 교체율 {{ signal_model.rate }}% · 등급별 실측: 교체 임박 {{ signal_model.levels.hot.rate }}% · 경계 {{ signal_model.levels.warn.rate }}% · 안정 {{ signal_model.levels.calm.rate }}%. 표본이 {{ transition_history|length }}개 전이 구간뿐이라 확률은 오차가 크다. <a href="{{ site.url }}/about/#signal">신호 계산법</a> · <a href="{{ site.url }}/about/#predict">예측단 규칙</a></p>
+</section>
+{% endblock %}

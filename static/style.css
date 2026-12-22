@@ -486,3 +486,126 @@ code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size:
 /* 404 · 기타 */
 .archive-link { margin-top: 36px; }
 .source-block p a { color: var(--accent); }
+
+/* ---------- 이번 주 왕좌 뉴스 (/news/) ---------- */
+.news-toc { margin: 26px 0 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); padding: 8px 0; }
+.news-toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 0; }
+.news-toc li { flex: 1 1 33%; min-width: 180px; padding: 5px 12px 5px 0; font-size: 14px; }
+.news-toc a { text-decoration: none; display: inline-flex; align-items: baseline; gap: 8px; }
+.news-toc a:hover { color: var(--accent); }
+.news-toc .n { font-family: var(--serif); font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.news-fact-head { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 8px 28px; align-items: start; }
+.news-stat { margin: 0; font-family: var(--serif); line-height: 1.05; }
+.news-stat strong { display: block; font-size: clamp(40px, 6vw, 64px); font-weight: 900; letter-spacing: -0.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.news-stat small { display: inline-block; font-family: var(--sans); font-size: 13px; color: var(--ink); font-weight: 700; margin-top: 4px; }
+.news-stat span { display: block; font-family: var(--sans); font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.news-fact-body h2 { border-top: 0; padding-top: 0; margin-top: 0; font-size: clamp(22px, 2.9vw, 30px); }
+.news-fact .news-rows { margin-top: 4px; }
+.news-rows .nr-name .cat { font-family: var(--serif); font-weight: 700; text-decoration: none; }
+.news-rows .nr-name .cat:hover { color: var(--accent); }
+.news-rows .nr-line { color: var(--muted); font-size: 13.5px; }
+.news-rows .nr-line .brand-ext { color: var(--ink); }
+.news-rows .nr-val strong { font-family: var(--serif); font-size: 18px; color: var(--accent); }
+.news-calc { border-left: 3px solid var(--rule); padding-left: 10px; }
+.news-calc strong { color: var(--ink); }
+
+/* 홈 뉴스 3줄 */
+.news-teaser { border-top: 2px solid var(--ink); padding-top: 14px; }
+.news-teaser-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 18px; }
+.news-teaser-head h2 { border-top: 0; padding-top: 0; margin: 0; }
+.news-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 12px 0 0; border-top: 1px solid var(--rule); }
+.news-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px 14px 0; text-decoration: none; border-right: 1px solid var(--rule); }
+.news-card + .news-card { padding-left: 16px; }
+.news-card:last-child { border-right: 0; }
+.news-card:hover .nc-head { color: var(--accent); }
+.nc-kicker { font-size: 11.5px; letter-spacing: .08em; color: var(--accent); font-weight: 700; }
+.nc-stat { font-family: var(--serif); font-size: clamp(28px, 3.4vw, 40px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; }
+.nc-head { font-family: var(--serif); font-weight: 700; font-size: 16px; line-height: 1.4; }
+.nc-more { font-size: 12.5px; color: var(--muted); margin-top: auto; padding-top: 4px; }
+
+/* ---------- 왕좌 예측단 (/predict/) ---------- */
+.predict-teaser { border-top: 2px solid var(--ink); padding-top: 14px; }
+.predict-teaser-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 18px; }
+.predict-teaser-head h2 { border-top: 0; padding-top: 0; margin: 0; }
+.predict-board h2 { border-top: 2px solid var(--ink); }
+.pred-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; margin-top: 10px; }
+.pred-slot { border-top: 2px solid var(--ink); padding: 8px 0 10px; min-width: 0; }
+.pred-pick-label { display: block; font-size: 12.5px; color: var(--muted); letter-spacing: .04em; margin-bottom: 4px; }
+.pred-cat { width: 100%; min-height: 46px; padding: 8px 10px; font: inherit; font-size: 15px; color: var(--ink); background: #fffdf7; border: 1.5px solid var(--ink); }
+.pred-cat:focus-visible, .pred-choice:focus-visible, .pred-quick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pred-meta { min-height: 1.3em; margin: 6px 0 4px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.pred-meta strong { color: var(--ink); }
+.pred-choices { display: flex; gap: 8px; }
+.pred-choice { flex: 1 1 0; justify-content: center; min-height: 44px; font-weight: 700; font-size: 14px; }
+.pred-choice[aria-pressed="true"][data-pick="change"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pred-choice[aria-pressed="true"][data-pick="hold"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pred-quick-wrap { margin-top: 12px; }
+.pred-quick-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pred-quick strong { font-variant-numeric: tabular-nums; color: var(--accent); margin-left: 2px; }
+.pred-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pred-error { color: var(--accent); }
+.pred-error .btn { margin-left: 8px; }
+.pred-shared h4 { margin: 0 0 2px; font-family: var(--serif); font-size: 19px; }
+.pred-shared ul { list-style: none; padding: 0; margin: 6px 0; }
+.pred-shared li { padding: 6px 0; border-bottom: 1px dotted var(--rule); font-size: 14px; }
+.pred-shared .btn { margin: 4px 8px 0 0; }
+.ph-week { border-top: 2px solid var(--ink); padding: 10px 0 12px; }
+.ph-week + .ph-week { margin-top: 14px; }
+.ph-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
+.ph-title { font-family: var(--serif); font-weight: 700; font-size: 20px; margin: 0; }
+.ph-score { font-size: 14px; }
+.ph-score strong { color: var(--accent); font-family: var(--serif); font-size: 20px; }
+.ph-picks { list-style: none; padding: 0; margin: 6px 0 0; }
+.ph-picks li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr) minmax(0, 1.2fr); gap: 4px 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.ph-pick-name a { font-family: var(--serif); font-weight: 700; text-decoration: none; }
+.ph-pick-name a:hover { color: var(--accent); }
+.ph-pick-call { color: var(--muted); }
+.ph-pick-call strong { color: var(--ink); }
+.ph-pick-result.hit { color: var(--accent); font-weight: 700; }
+.ph-pick-result.miss { color: var(--muted); }
+.ph-pick-result.pending { color: var(--muted); }
+
+/* 모바일 화면 모음 (/mobile/) */
+.shot-gallery h2 { border-top: 2px solid var(--ink); }
+.shot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 20px; margin-top: 12px; }
+.shot-grid-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shot { margin: 0; min-width: 0; }
+.shot a { display: block; border: 1px solid var(--rule); background: var(--paper-deep); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot-mobile img { max-width: 390px; margin: 0 auto; }
+.shot figcaption { margin-top: 6px; font-size: 12.5px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.shot figcaption strong { color: var(--ink); font-size: 13.5px; }
+.shot figcaption code { font-size: 11px; }
+
+/* 감시 패널 오류 · 정적 fallback */
+.watch-error-box { min-height: 0; }
+.watch-error { color: var(--accent); font-size: 14px; margin: 6px 0; }
+.watch-error .btn { margin-left: 6px; }
+.watch-fallback { border: 1px dashed var(--accent); padding: 10px 14px; margin: 8px 0; background: rgba(140,28,19,.04); }
+.watch-fallback .empty-title { font-size: 16px; }
+.watch-fallback .fallback-links { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+.watch-fallback .fallback-links li { padding: 2px 0; }
+
+@media (max-width: 760px) {
+  .news-toc li { flex: 1 1 50%; min-width: 0; font-size: 13px; }
+  .news-fact-head { grid-template-columns: 1fr; gap: 2px; }
+  .news-stat strong { font-size: clamp(36px, 12vw, 52px); }
+  .news-rows .nr-line { font-size: 12.5px; }
+  .news-grid { grid-template-columns: 1fr; }
+  .news-card { border-right: 0; border-bottom: 1px solid var(--rule); padding: 12px 0; }
+  .news-card + .news-card { padding-left: 0; }
+  .news-card:last-child { border-bottom: 0; }
+  .pred-slots { grid-template-columns: minmax(0, 1fr); }
+  .pred-model-table { font-size: 12px; }
+  .pred-model-table th, .pred-model-table td { padding-right: 4px; overflow-wrap: anywhere; }
+  .pred-model-table .wk { white-space: normal; }
+  .pred-model-table th:nth-child(5), .pred-model-table td:nth-child(5) { display: none; }
+  .pred-cat { font-size: 16px; }
+  .pred-actions .btn { flex: 1 1 100%; }
+  .ph-picks li { grid-template-columns: 1fr; gap: 1px; }
+  .shot-grid, .shot-grid-wide { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .shot-mobile img { max-width: 100%; }
+}
+@media (max-width: 420px) {
+  .shot-grid, .shot-grid-wide { grid-template-columns: 1fr; }
+}

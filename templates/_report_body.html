@@ -35,14 +35,18 @@
   <p class="hero-links">
     <a class="hero-gr" href="{{ genrank_home }}" target="_blank" rel="noopener">GenRank.com 한국어 지수 원문 ↗</a>
     {% if digest.changed %}<a class="hero-gr" href="{{ gr_week_url(digest.week_start, digest.changed[0].key) }}" target="_blank" rel="noopener">이번 주 {{ digest.week_start|week_label }} 에디션 원문 (예: {{ digest.changed[0].name }}) ↗</a>{% endif %}
+    <a href="{{ site.url }}/news/">이번 주 왕좌 뉴스 →</a>
     <a href="{{ site.url }}/next/">다음 주 흔들리는 왕좌 판정 →</a>
+    <a href="{{ site.url }}/predict/">왕좌 예측단 →</a>
     <a href="{{ site.url }}/#watch">내 분야 감시 시작 →</a>
   </p>
 </section>
 
 {% if is_home %}
+{% include "_news_teaser.html" %}
 {% include "_watch_panel.html" %}
 {% include "_next_tool.html" %}
+{% include "_predict_teaser.html" %}
 {% endif %}
 
 {% if digest.transition_total > 0 %}
@@ -131,5 +135,5 @@
 
 <section class="block cta">
   <h2>561개 분야의 왕좌를 직접 찾아보기</h2>
-  <p><a class="cta-link" href="{{ site.url }}/categories/">분야 전체 목록</a> · <a href="{{ site.url }}/next/">다음 주 흔들리는 왕좌</a> · <a href="{{ site.url }}/#watch">내 분야 감시</a> · <a href="{{ site.url }}/report/">지난 주 리포트</a> · <a href="{{ site.url }}/about/">임기·방어율 계산 방법</a></p>
+  <p><a class="cta-link" href="{{ site.url }}/categories/">분야 전체 목록</a> · <a href="{{ site.url }}/news/">이번 주 왕좌 뉴스</a> · <a href="{{ site.url }}/next/">다음 주 흔들리는 왕좌</a> · <a href="{{ site.url }}/predict/">왕좌 예측단</a> · <a href="{{ site.url }}/#watch">내 분야 감시</a> · <a href="{{ site.url }}/report/">지난 주 리포트</a> · <a href="{{ site.url }}/about/">임기·방어율 계산 방법</a></p>
 </section>

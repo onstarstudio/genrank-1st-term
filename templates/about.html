@@ -65,8 +65,29 @@
     <li><strong>다음 주 점검 알림(.ics)</strong>은 브라우저에서 바로 만드는 iCalendar 파일이다. 다음 주 월요일 오전 9시(KST) 시작 · 매주 반복(<code>RRULE:FREQ=WEEKLY;BYDAY=MO</code>) · 15분 전 알람(<code>VALARM</code>) · 설명에 감시 분야의 이번 주 1위와 링크가 들어간다. 캘린더 앱(Apple 캘린더·Google 캘린더·Outlook)에 가져오면 실제로 알림이 울린다.</li>
     <li>공유 링크 <code>?watch=분야키,분야키</code> 는 목록을 주소에 담아 보낸다. 받는 사람은 같은 현황을 보고 ‘내 감시에 저장’을 누를 수 있다. <code>?compare=A,B</code> 는 두 분야 맞대결 링크다.</li>
     <li>내보내기: 감시 목록 <strong>CSV</strong>(Excel에서 한글 안 깨짐, UTF-8 BOM) · <strong>JSON</strong> · 변경 요약 텍스트 복사 · 주간 공유 카드 PNG(<code>/cards/week-{{ latest_week }}.png</code>).</li>
-    <li>검색 결과 0건, 저장 목록 비어 있음, 목록을 불러오지 못함(네트워크·저장소 오류)에는 각각 안내 문구를 화면에 보여 준다. 없는 주소는 <code>404.html</code> 로 안내한다.</li>
+    <li>검색 결과 0건, 저장 목록 비어 있음, 목록을 불러오지 못함(네트워크·저장소 오류)에는 각각 안내 문구를 화면에 보여 준다. <code>/data/index.json</code> 응답이 8초를 넘기면 요청을 중단(AbortController)하고 <strong>“응답이 늦어지고 있어요”</strong> 안내와 <strong>다시 시도</strong> 버튼을 띄우며, 실패 시에도 정적 fallback 링크(분야 전체 목록·주요 분야)를 그대로 보여 준다. 없는 주소는 <code>404.html</code> 로 안내한다.</li>
   </ul>
+</section>
+
+<section class="block prose" id="news">
+  <h2>이번 주 왕좌 뉴스 — 스냅샷에서 자동 계산</h2>
+  <ul>
+    <li><a href="{{ site.url }}/news/">/news/</a> 의 사실 {{ newsroom.count }}가지는 모두 이번 주간 스냅샷({{ digest.with_current }}개 분야 · 비교 가능 {{ digest.comparable_weeks|length }}주)에서 빌드가 계산한다(<code>scripts/build_site.py</code> → <code>genrank/newsroom.py</code>). 손으로 적은 추정·전망·인용은 없다.</li>
+    <li>{% for f in newsroom.facts %}{{ f.kicker }}{% if not loop.last %} · {% endif %}{% endfor %}.</li>
+    <li>같은 스냅샷이면 항상 같은 결과가 나오고(결정적), 매주 월요일 새 회차가 들어오면 같은 규칙으로 다시 계산된다. 각 사실에는 계산식이 함께 붙어 있어 분야 페이지·<code>data/index.json</code> 으로 직접 검산할 수 있다.</li>
+  </ul>
+</section>
+
+<section class="block prose" id="predict">
+  <h2>왕좌 예측단 — 규칙</h2>
+  <ol>
+    <li>이번 주 <strong>교체 임박</strong>(흔들림 55점 이상) 분야 중 3곳을 고른다(현재 {{ sig_counts.hot }}곳).</li>
+    <li>각 분야에 <strong>바뀐다</strong> 또는 <strong>지킨다</strong>를 고른다 — 다음 주 회차에 1위가 바뀔지 여부.</li>
+    <li>‘이번 주 예측 저장’을 누르면 브라우저 <code>localStorage</code>(<code>gr.pred.v1</code>)에 측정 주와 함께 남는다. 서버·계정으로 보내지 않는다.</li>
+    <li>다음 주 회차가 스냅샷에 들어오면(다음 주 월요일 빌드) 자동 채점 — 예측한 주의 <strong>다음 회차</strong>에서 1위 엔티티가 바뀌었는지(<code>changes</code>)와 비교해 적중/빗나감을 표시한다.</li>
+    <li>공유 링크 <code>/predict/?pred=측정주:분야키=change,분야키=hold…</code> 로 예측을 그대로 보낼 수 있다. 받는 사람은 같은 예측을 보고 ‘내 기록에 저장’할 수 있다.</li>
+    <li>모델의 성적: 지난주({{ last_transition.from }} → {{ last_transition.to }}) 교체 임박 {{ last_transition.levels.hot.n }}곳 중 {{ last_transition.levels.hot.flips }}곳 실제 교체 <strong>{{ last_transition.levels.hot.rate }}%</strong>. 과거 {{ transition_history|length }}번의 전이 표를 <a href="{{ site.url }}/predict/">/predict/</a> 에 그대로 공개한다.</li>
+  </ol>
 </section>
 
 <section class="block prose" id="api">

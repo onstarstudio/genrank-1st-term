@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": page_title,
+  "description": page_description,
+  "url": canonical_url,
+  "inLanguage": "ko",
+  "isPartOf": {"@type": "WebSite", "name": site.name, "url": site.url ~ "/"}
+} | tojson }}</script>
+{% endblock %}
+{% block content %}
+<section class="lead">
+  <p class="kicker">모바일 완성도 · 390×844 실제 브라우저 캡처</p>
+  <h1 class="display">휴대폰에서는 <em class="accent">이렇게</em> 보입니다</h1>
+  <p class="dek">이 사이트의 실제 화면을 Playwright Chromium으로 <strong>모바일 390×844</strong>(iPhone 크기)와 <strong>데스크톱 1440×900</strong>에서 촬영해 그대로 실었다. 캡처는 2026-12-22 로컬 빌드 기준이며, 같은 파일을 저장소 <code>docs/screenshots/</code> 와 사이트 <code>/screenshots/</code> 에 두었다.</p>
+  <dl class="figures">
+    <div><dt>모바일 뷰포트</dt><dd class="num">390<small>× 844</small></dd></div>
+    <div><dt>가로 넘침</dt><dd class="num accent">0<small>px</small></dd></div>
+    <div><dt>하단 고정 바</dt><dd class="num">56<small>px</small></dd></div>
+    <div><dt>최소 터치 영역</dt><dd class="num">44<small>px+</small></dd></div>
+  </dl>
+  <p class="note">모든 주요 화면(홈·내 감시·왕좌 뉴스·예측단·다음 주 판정·분야 페이지·404)에서 <code>document.documentElement.scrollWidth == 390</code> 임을 브라우저 검증으로 확인했다. 이미지 원본 주소는 <code>{{ site.url }}/screenshots/{파일명}.png</code> 이다.</p>
+</section>
+
+<section class="block shot-gallery" id="mobile-shots">
+  <h2>모바일 390×844 <span class="h2-sub">{{ shots|selectattr('kind', 'equalto', 'mobile')|list|length }}장</span></h2>
+  <div class="shot-grid">
+  {% for s in shots if s.kind == 'mobile' %}
+    <figure class="shot shot-mobile">
+      <a href="{{ site.url }}/screenshots/{{ s.file }}" target="_blank" rel="noopener">
+        <img src="{{ site.url }}/screenshots/{{ s.file }}" alt="{{ s.title }} — 모바일 390×844 실제 캡처" width="390" height="844" loading="lazy">
+      </a>
+      <figcaption><strong>{{ s.title }}</strong> {{ s.note }}<br><code>{{ site.url }}/screenshots/{{ s.file }}</code></figcaption>
+    </figure>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="block shot-gallery" id="desktop-shots">
+  <h2>데스크톱 1440×900 <span class="h2-sub">{{ shots|selectattr('kind', 'equalto', 'desktop')|list|length }}장</span></h2>
+  <div class="shot-grid shot-grid-wide">
+  {% for s in shots if s.kind == 'desktop' %}
+    <figure class="shot shot-desktop">
+      <a href="{{ site.url }}/screenshots/{{ s.file }}" target="_blank" rel="noopener">
+        <img src="{{ site.url }}/screenshots/{{ s.file }}" alt="{{ s.title }} — 데스크톱 1440×900 실제 캡처" width="1440" height="900" loading="lazy">
+      </a>
+      <figcaption><strong>{{ s.title }}</strong> {{ s.note }}<br><code>{{ site.url }}/screenshots/{{ s.file }}</code></figcaption>
+    </figure>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="block cta">
+  <h2>직접 열어 보기</h2>
+  <p><a class="cta-link" href="{{ site.url }}/">홈</a> · <a href="{{ site.url }}/news/">왕좌 뉴스</a> · <a href="{{ site.url }}/predict/">왕좌 예측단</a> · <a href="{{ site.url }}/next/">다음 주 판정</a> · <a href="{{ site.url }}/categories/">561개 분야</a></p>
+  <p class="note">스크린샷은 저장소의 <code>docs/screenshots/</code> 에서 <code>scripts/build_site.py</code> 가 빌드 때마다 <code>/screenshots/</code> 로 복사한다. README에도 같은 이미지가 임베드되어 있다. 출처: GenRank.com</p>
+</section>
+{% endblock %}

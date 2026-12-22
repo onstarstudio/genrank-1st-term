@@ -7,6 +7,7 @@
 data/
 dist/
 dist-mock/
+dist-preview/
 
 # --- 파이썬 ---
 __pycache__/

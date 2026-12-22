@@ -239,7 +239,10 @@ def make_category_card(cat, out_path: Path, *, size: tuple[int, int] = config.CA
             tw = d.textlength(last, font=font("sans", 18))
             d.text((w - 48 - tw, y + 42), last, font=font("sans", 18), fill=MUTED)
 
-    _footer(d, w, h, cat.timeline[-1].week_start if cat.timeline else "", f"방법론 v{cat.timeline[-1].methodology_version or '-'}")
+    last_wp = cat.timeline[-1] if cat.timeline else None
+    _footer(d, w, h,
+            last_wp.week_start if last_wp else "",
+            f"방법론 v{(last_wp.methodology_version if last_wp else None) or '-'}")
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, "PNG")

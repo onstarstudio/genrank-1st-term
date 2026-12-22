@@ -3,6 +3,8 @@
 > **한 줄**: AI 6곳이 매주 바꾸는 1위. “누가 1위인가”가 아니라 **“그 1위가 얼마나 오래 버텼는가”**를 기록하는 주간 리포트.
 > **데이터**: GenRank.com API v2 (`language=ko`, 561개 분야, 주간 회차) · **출처 표기**: 모든 화면에 `출처: GenRank.com`
 > **공모전**: GenRank.com 개발·영상 공모전 2027 — 개발 트랙 (마감 2027-01-11 23:59, 결과 2027-01-19)
+> **공개 배포**: https://onstarstudio.github.io/genrank-1st-term/ · **저장소**: https://github.com/onstarstudio/genrank-1st-term
+> **자동 갱신**: GitHub Actions — 매주 월요일 06:00 KST(`0 21 * * 0` UTC)에 스냅샷 수집 → 빌드 → GitHub Pages 배포
 
 ---
 

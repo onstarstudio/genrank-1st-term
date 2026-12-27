@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://onstarstudio.github.io/genrank-1st-term/sitemap.xml
